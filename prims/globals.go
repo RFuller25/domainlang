@@ -33,6 +33,12 @@ type globalDecl struct {
 	name string
 	typ  *ir.Type
 	pos  token.Position
+	// shikigami is the innermost Shikigami being inlined when the global was
+	// declared, or "" for one declared outside every Shikigami body. A body is
+	// inlined afresh at each call site, so the same declaration is lowered
+	// once per call; this is how the second lowering recognises the slot the
+	// first one made (see bindGlobal).
+	shikigami string
 }
 
 // globalSeal explains why globals are out of reach where resolution currently
@@ -353,7 +359,22 @@ func (r *resolver) bindGlobal(d *ast.Binding, rt *runtimeBind, declaring bool) (
 		return slot, nil
 	}
 
-	if prev, _, ok := r.lookupGlobal(d.Name); ok {
+	if prev, slot, ok := r.lookupGlobal(d.Name); ok {
+		// The same `Cursed Object` line of the same Shikigami, reached again
+		// through another call site. Each call inlines its own copy of the
+		// body, but it is one declaration, and it re-declares its global every
+		// time it runs — exactly as one inside a loop body does. The pre-scan
+		// already counts it as mutable (a Shikigami body is nested), so reusing
+		// the slot is safe for every stage that reads it.
+		if inl := r.innermostShikigami(); inl != "" && prev.shikigami == inl && prev.pos == d.Pos {
+			if !rt.typ.Equal(prev.typ) {
+				return 0, &ResolveError{Pos: d.Pos, Msg: fmt.Sprintf(
+					"%q is declared inside Shikigami %q, and holds %s at its first call but %s here; "+
+						"a global has one type, so every call must give it the same one",
+					d.Name, inl, prev.typ, rt.typ)}
+			}
+			return slot, nil
+		}
 		return 0, &ResolveError{Pos: d.Pos, Msg: fmt.Sprintf(
 			"%q is already a global, declared at %s; use `Cursed Tool: %s As …` to change it",
 			d.Name, prev.pos, d.Name)}
@@ -370,9 +391,18 @@ func (r *resolver) bindGlobal(d *ast.Binding, rt *runtimeBind, declaring bool) (
 		r.globalIndex = map[string]int{}
 	}
 	slot := len(r.globals)
-	r.globals = append(r.globals, globalDecl{name: d.Name, typ: rt.typ, pos: d.Pos})
+	r.globals = append(r.globals, globalDecl{name: d.Name, typ: rt.typ, pos: d.Pos, shikigami: r.innermostShikigami()})
 	r.globalIndex[d.Name] = slot
 	return slot, nil
+}
+
+// innermostShikigami names the Shikigami whose body is being lowered, or ""
+// outside every Shikigami body.
+func (r *resolver) innermostShikigami() string {
+	if len(r.inlining) == 0 {
+		return ""
+	}
+	return r.inlining[len(r.inlining)-1]
 }
 
 // declaredSoFar lists the globals a statement could have written to, for the

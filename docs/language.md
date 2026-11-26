@@ -1165,6 +1165,11 @@ Simple Domain: Repeat 10
 The linter warns about the first form. A declaration written with `Of` is
 exempt, because reading the value arriving on each lap is the point of it.
 
+A `Cursed Object` inside a Shikigami body works the same way. Every call
+re-declares the global, starting it again from its declared value, so a
+Shikigami that keeps a counter can be called as often as you like. The global
+has one type, though, so every call must give it the same type.
+
 ### Where globals cannot reach
 
 - **Parts are isolated.** Each Part starts from the same value *and* the same

@@ -17,6 +17,22 @@ func TestGlobalDeclarationErrors(t *testing.T) {
 			want: "is already a global, declared at",
 		},
 		{
+			// Reusing the slot across call sites is for one declaration line
+			// reached twice, not for two declarations that share a name.
+			name: "two Shikigami declaring the same name",
+			src: "Shikigami \"A\"\n    Cursed Object: n As 1\n\nShikigami \"B\"\n    Cursed Object: n As 2\n\n" +
+				"Cursed Energy: stdin\nShikigami: A\nShikigami: B\nReveal: stdout\n",
+			want: "is already a global, declared at",
+		},
+		{
+			// A global has one type, and a declaration whose value depends on
+			// the call site's input can be given a different one per call.
+			name: "a Shikigami's global changing type between calls",
+			src: "Shikigami \"Keep\"\n    Cursed Object: v Of Itself\n\n" +
+				"Cursed Energy: stdin\nShikigami: Keep\nCursed Technique: Apply\n    Using: (t) -> toint(t)\nShikigami: Keep\nReveal: stdout\n",
+			want: `is declared inside Shikigami "Keep", and holds Text at its first call but Int here`,
+		},
+		{
 			name: "assigning a name that was never declared",
 			src:  "Cursed Energy: stdin\nCursed Object: total As 1\nCursed Tool: totl As 2\nReveal: stdout\n",
 			want: `declared above this line: "total"`,

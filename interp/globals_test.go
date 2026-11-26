@@ -335,3 +335,86 @@ Reveal: stdout
 		})
 	}
 }
+
+// A Shikigami body is inlined afresh at every call site, so a `Cursed Object`
+// written in one is lowered once per call. It is still one declaration: the
+// second call reuses the first one's slot and re-declares it, the way a
+// declaration in a loop body does on every lap. Calling such a Shikigami twice
+// used to be refused with "is already a global".
+func TestShikigamiDeclaringAGlobalCanBeCalledTwice(t *testing.T) {
+	for _, tc := range []struct{ name, src, stdin, want string }{
+		{
+			name: "two calls in sequence re-declare it",
+			src: `Shikigami "Bump"
+    Cursed Object: n As 1
+    Cursed Technique: Apply
+        Using: (v) -> v + n
+
+Cursed Energy: stdin
+Cursed Technique: Apply
+    Using: (t) -> toint(t)
+Shikigami: Bump
+Shikigami: Bump
+Reveal: stdout
+`,
+			stdin: "10", want: "12",
+		},
+		{
+			// Each call substitutes its own argument, so each lowering writes
+			// its own value to the shared slot.
+			name: "each call's parameter is what it declares",
+			src: `Shikigami "Add" (k: Int)
+    Cursed Object: base As k
+    Cursed Technique: Apply
+        Using: (v) -> v + base
+
+Cursed Energy: stdin
+Cursed Technique: Apply
+    Using: (t) -> toint(t)
+Shikigami: Add
+    k: 100
+Shikigami: Add
+    k: 5
+Reveal: stdout
+`,
+			stdin: "1", want: "106",
+		},
+		{
+			// The reported case: one Shikigami with a counter it declares and
+			// writes, called once per element in two Parts. Every run has to
+			// start from the declared value, not from the last run's.
+			name: "called per element in two Parts",
+			src: `Shikigami "Count Up"
+    Cursed Object: c As 0
+    Simple Domain: While
+        Using: (v) -> c < v
+        Cursed Technique: Apply
+            Using: (v) -> v also (c := c + 1)
+    Cursed Technique: Apply
+        Using: (v) -> c
+
+Cursed Energy: stdin
+Cursed Technique: Split Text by ","
+Channeled Energy: Convert To Integers
+
+Part "1":
+    Cursed Technique: Map Each
+        Shikigami: Count Up
+    Reveal: stdout
+
+Part "2":
+    Cursed Technique: Map Each
+        Shikigami: Count Up
+    Maximum Technique: Sum
+    Reveal: stdout
+`,
+			stdin: "3,1,2", want: "Part 1: [3, 1, 2]\nPart 2: 6",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := runGlobals(t, tc.src, tc.stdin); got != tc.want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, tc.want)
+			}
+		})
+	}
+}
