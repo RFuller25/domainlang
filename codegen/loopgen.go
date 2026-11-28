@@ -115,11 +115,14 @@ func (g *gen) emitLoop(n *ir.Node, in string) string {
 		// entering it, not of each lap's value.
 		count := g.measuredOperand(n, v, "n", "Times", 0)
 		i := g.fresh("i")
+		lp := g.loopEnter(n, "Repeat", count)
 		g.wl("for %s := int64(0); %s < %s; %s++ {", i, i, count, i)
 		g.in()
+		g.loopLap(lp, i)
 		check(emitBody())
 		g.out()
 		g.wl("}")
+		g.loopExit(lp)
 		return v
 
 	case "while":
@@ -129,8 +132,11 @@ func (g *gen) emitLoop(n *ir.Node, in string) string {
 		})
 		g.helper("dmFail", declFail, "fmt", "os")
 		it := g.fresh("it")
+		lp := g.loopEnter(n, "While", "0")
+		mCur, mTarget := g.whileMeasure(lam, v, n.In)
 		g.wl("for %s := 0; ; %s++ {", it, it)
 		g.in()
+		g.whileLap(lp, it, mCur, mTarget)
 		g.wl("if !%s {", pred)
 		g.in()
 		g.wl("break")
@@ -140,13 +146,19 @@ func (g *gen) emitLoop(n *ir.Node, in string) string {
 		check(emitBody())
 		g.out()
 		g.wl("}")
+		g.loopExit(lp)
 		return v
 
 	case "fixedpoint":
 		g.helper("dmFail", declFail, "fmt", "os")
 		it := g.fresh("it")
+		lp := g.loopEnter(n, "Fixed Point", "0")
+		// The handle closes after the loop however it is left: every way out of
+		// this one is a break.
+		defer g.loopExit(lp)
 		g.wl("for %s := 0; ; %s++ {", it, it)
 		g.in()
+		g.loopLap(lp, it)
 		// Fast path: a body that is a single Map Each over a comparable-scalar
 		// list detects convergence *during* the map (the loop already visits
 		// every element), avoiding a second full structural-equality pass.
@@ -191,8 +203,11 @@ func (g *gen) emitLoop(n *ir.Node, in string) string {
 		}
 		x := g.fresh("x")
 		isRange, _ := n.Meta["isRange"].(bool)
+		var lp, lapVar string
 		if isRange {
 			count, _ := n.Meta["rangeN"].(int64)
+			lp = g.loopEnter(n, "For", fmt.Sprint(count))
+			lapVar = x
 			g.wl("for %s := int64(0); %s < %d; %s++ {", x, x, count, x)
 		} else {
 			name, _ := n.Meta["channel"].(string)
@@ -200,9 +215,16 @@ func (g *gen) emitLoop(n *ir.Node, in string) string {
 			if !ok {
 				panic(unsupported(n, "For source channel %q has no value", name))
 			}
-			g.wl("for _, %s := range %s {", x, cv.v)
+			lp = g.loopEnter(n, "For", "len("+cv.v+")")
+			idx := "_"
+			if lp != "" {
+				idx = g.fresh("i")
+				lapVar = idx
+			}
+			g.wl("for %s, %s := range %s {", idx, x, cv.v)
 		}
 		g.in()
+		g.loopLap(lp, lapVar)
 		if !isRange {
 			// The C-style range form's own condition and increment already
 			// read x; the channel form's range-declared x has no such use,
@@ -223,6 +245,7 @@ func (g *gen) emitLoop(n *ir.Node, in string) string {
 		}
 		g.out()
 		g.wl("}")
+		g.loopExit(lp)
 		return v
 
 	case "foreach":
@@ -242,8 +265,17 @@ func (g *gen) emitLoop(n *ir.Node, in string) string {
 			return g.compileExpr(lam.Body, exprEnv{lam.Params[0]: {expr: v, typ: n.In}})
 		})
 		x, idx, idx64 := g.fresh("x"), g.fresh("i"), g.fresh("i64")
+		var lp string
+		if g.progress {
+			// The list is read once, here, so its length is the lap count.
+			src := g.fresh("src")
+			g.wl("%s := %s", src, listExpr)
+			listExpr = src
+			lp = g.loopEnter(n, "For Each", "len("+src+")")
+		}
 		g.wl("for %s, %s := range %s {", idx, x, listExpr)
 		g.in()
+		g.loopLap(lp, idx)
 		// range's own index is Go's int; every Int in emitted Go is int64.
 		g.wl("%s := int64(%s)", idx64, idx)
 		// A body may ignore either ambient — the element, the index, or
@@ -261,6 +293,7 @@ func (g *gen) emitLoop(n *ir.Node, in string) string {
 		}
 		g.out()
 		g.wl("}")
+		g.loopExit(lp)
 		return v
 
 	default:

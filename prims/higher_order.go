@@ -142,7 +142,10 @@ var mapEach = &Primitive{
 					return nil, runtimeErr("Map Each", pos, "%v", err)
 				}
 				out := make([]ir.Value, len(items))
+				lp := ir.EnterLoop(nil, "Map Each", pos.Line, int64(len(items)), nil)
+				defer lp.Exit()
 				for i, e := range items {
+					lp.Lap(int64(i), nil)
 					r, err := evalLambda(lam, []*ir.Type{elem}, e)
 					if err != nil {
 						return nil, runtimeErr("Map Each", pos, "element %d: %v", i, err)

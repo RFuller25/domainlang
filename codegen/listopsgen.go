@@ -167,8 +167,11 @@ func (g *gen) emitIterate(n *ir.Node, in string) string {
 		g.wl("%s := make([]%s, 0, min(%s, 1024))", v, elemGo, steps)
 		g.wl("%s := %s", cur, in)
 		g.wl("%s, %s, %s := int64(0), int64(0), int64(1)", mark, gap, power)
+		lp := g.loopEnter(n, "Iterate", steps)
+		defer g.loopExit(lp)
 		g.wl("for %s := int64(0); %s < %s; %s++ {", i, i, steps, i)
 		g.in()
+		g.loopLap(lp, i)
 		g.wl("%s = %s", cur, body)
 		g.wl("%s = append(%s, %s)", v, v, cur)
 		g.wl("if %s == 0 {", i)
@@ -193,12 +196,15 @@ func (g *gen) emitIterate(n *ir.Node, in string) string {
 	}
 	g.wl("%s := make([]%s, %s)", v, elemGo, steps)
 	g.wl("%s := %s", cur, in)
+	lp := g.loopEnter(n, "Iterate", steps)
 	g.wl("for %s := int64(0); %s < %s; %s++ {", i, i, steps, i)
 	g.in()
+	g.loopLap(lp, i)
 	g.wl("%s = %s", cur, body)
 	g.wl("%s[%s] = %s", v, i, cur)
 	g.out()
 	g.wl("}")
+	g.loopExit(lp)
 	return v
 }
 
@@ -221,8 +227,10 @@ func (g *gen) emitUnfold(n *ir.Node, in string) string {
 	// has measured it says so through Tuning.ListCapacities.
 	g.wl("%s", g.accumDecl(n, v, elemGo))
 	g.wl("%s := %s", cur, in)
+	lp := g.loopEnter(n, "Unfold", "0")
 	g.wl("for %s {", condBody)
 	g.in()
+	g.loopLap(lp, "len("+v+")")
 	g.wl("%s = append(%s, %s)", v, v, cur)
 	// Bounded like the interpreter: a step that never falsifies the predicate
 	// fails loudly instead of running out of memory.
@@ -234,6 +242,7 @@ func (g *gen) emitUnfold(n *ir.Node, in string) string {
 	g.wl("%s = %s", cur, stepBody)
 	g.out()
 	g.wl("}")
+	g.loopExit(lp)
 	g.probeLen(n, v)
 	return v
 }

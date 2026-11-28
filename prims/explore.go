@@ -272,9 +272,16 @@ type search struct {
 	mode           exploreMode
 	state          *ir.Type
 	pos            token.Position
+
+	// lp reports the search to a progress display; expanded is its lap
+	// count, the states whose successors have been asked for.
+	lp       *ir.Loop
+	expanded int64
 }
 
 func (s *search) run(seed ir.Value) (ir.Value, error) {
+	s.lp = ir.EnterLoop(nil, "Explore", s.pos.Line, 0, nil)
+	defer s.lp.Exit()
 	switch {
 	case s.mode == exploreTally:
 		return s.tally(seed)
@@ -292,6 +299,8 @@ func (s *search) call(lam *ast.Lambda, params []*ir.Type, args ...ir.Value) (ir.
 
 // successors evaluates the Using: lambda.
 func (s *search) successors(cur ir.Value) ([]ir.Value, error) {
+	s.lp.Lap(s.expanded, nil)
+	s.expanded++
 	nexts, err := s.call(s.lam, []*ir.Type{s.state}, cur)
 	if err != nil {
 		return nil, runtimeErr("Explore", s.pos, "%v", err)

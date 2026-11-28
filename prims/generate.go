@@ -78,7 +78,10 @@ var iterate = &Primitive{
 				}
 				out := make([]ir.Value, n)
 				cur := v
+				lp := ir.EnterLoop(nil, "Iterate", pos.Line, n, nil)
+				defer lp.Exit()
 				for i := range n {
+					lp.Lap(i, nil)
 					cur, err = eval.EvalLambdaTyped(lam, params, cur)
 					if err != nil {
 						return nil, runtimeErr("Iterate", pos, "step %d: %v", i+1, err)
@@ -154,7 +157,10 @@ var unfold = &Primitive{
 			Eval: func(_ *ir.Context, v ir.Value) (ir.Value, error) {
 				out := []ir.Value{}
 				cur := v
+				lp := ir.EnterLoop(nil, "Unfold", pos.Line, 0, nil)
+				defer lp.Exit()
 				for {
+					lp.Lap(int64(len(out)), nil)
 					keep, err := evalPredicate(cond, in, cur)
 					if err != nil {
 						return nil, runtimeErr("Unfold", pos, "While: after %d step(s): %v", len(out), err)

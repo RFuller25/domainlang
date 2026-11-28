@@ -60,6 +60,11 @@ type Options struct {
 	// Watch runs the program again whenever it or a file it reads changes.
 	// See cmd/domain/run_watch.go.
 	Watch bool
+	// Progress draws a bar for a loop that runs long, on stderr when it is a
+	// terminal (cmd/domain/run_progress.go). The CLI turns it on;
+	// --no-progress or DOMAIN_PROGRESS=0 turns it off. Callers that build
+	// Options themselves leave it off.
+	Progress bool
 }
 
 // BuildOptions controls a single build.
@@ -71,6 +76,9 @@ type BuildOptions struct {
 	Out      string // binary output path; "" derives it from the source name
 	EmitGo   string // also write the generated Go source here ("-" for stdout)
 	Run      bool   // build, run with the current stdin, then clean up
+	// NoProgress compiles the binary without its progress bar for long
+	// loops (codegen.Options.NoProgress). The bar is on by default.
+	NoProgress bool
 
 	// Recipe rebuilds with the configuration `domain expansion: mahoraga`
 	// recorded — its pass schedule and toolchain flags — rather than the
@@ -180,7 +188,7 @@ func main() {
 				args[0], args[0], args[0])
 			os.Exit(2)
 		}
-		err := Execute(args[0], Options{Optimize: true, Opinions: true}, os.Stdin, os.Stdout, os.Stderr)
+		err := Execute(args[0], Options{Optimize: true, Opinions: true, Progress: true}, os.Stdin, os.Stdout, os.Stderr)
 		runner.WriteReport()
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "domain: %v\n", err)
@@ -244,6 +252,8 @@ Shared flags (run and build):
                  and could not remove itself; printed to stderr by default)
   --no-optimize  use the naive pipeline (skip the optimizer)
   --release      shed Binding Vows: run skips them, build compiles them out
+  --no-progress  no progress bar for long loops: run draws none, build leaves
+                 it out of the binary (DOMAIN_PROGRESS=0 turns it off for all)
 
 Run flags:
   --stats          per-stage counts and timings on stderr (interpreter only)
@@ -292,9 +302,10 @@ Examples:
 }
 
 func parseRunArgs(args []string) (string, Options, error) {
-	opts := Options{Optimize: true, Opinions: true}
+	opts := Options{Optimize: true, Opinions: true, Progress: true}
 	var path string
 	f := newFlagSet("", onePath(&path, "unexpected extra argument %q"))
+	f.bool("--no-progress", &opts.Progress, false)
 	f.bool("--quiet", &opts.Opinions, false)
 	f.bool("--explain", &opts.Explain, true)
 	f.bool("--no-optimize", &opts.Optimize, false)
@@ -363,6 +374,7 @@ func parseBuildArgs(args []string) (string, BuildOptions, error) {
 	f.bool("--no-optimize", &opts.Optimize, false)
 	f.bool("--release", &opts.Release, true)
 	f.bool("--run", &opts.Run, true)
+	f.bool("--no-progress", &opts.NoProgress, true)
 	f.str("-o --output", "%s requires a path", &opts.Out)
 	f.str("--emit-go", "%s requires a path", &opts.EmitGo)
 	f.str("--recipe", "%s requires a path", &opts.Recipe)
@@ -450,7 +462,18 @@ func Execute(path string, opts Options, stdin io.Reader, stdout, stderr io.Write
 		}
 		ctx.Trace = &gameTracer{w: stderr}
 	}
+	// The progress bar for long loops. --stats prints its table afterwards
+	// and --trace prints as it goes, so a bar would only get in their way.
+	var bar *runProgress
+	if opts.Progress && !opts.Stats && !opts.Trace {
+		bar = startRunProgress(pipe, ctx, stderr, func() {
+			// Ctrl+C while the bar is up: Bubble Tea has put the terminal
+			// back, and the run ends the way it would have without a bar.
+			os.Exit(130)
+		})
+	}
 	_, runErr := interp.RunScoped(pipe, ctx)
+	bar.finish()
 	// Report even on failure: the stage that failed is usually the interesting
 	// one, and the table shows how far the program got.
 	if stats != nil {
@@ -482,7 +505,10 @@ func Build(path string, opts BuildOptions, stdin io.Reader, stdout, stderr io.Wr
 		}
 	}
 
-	goSrc, err := codegen.EmitProgram(pipe, codegen.Options{Release: opts.Release, Tuning: tuning})
+	// A recipe is a binary mahoraga measured, and it measured one without a
+	// progress bar: rebuilding it with one would be building something else.
+	progress := !opts.NoProgress && opts.Recipe == ""
+	goSrc, err := codegen.EmitProgram(pipe, codegen.Options{Release: opts.Release, Tuning: tuning, Progress: progress})
 	if err != nil {
 		return err
 	}

@@ -56,3 +56,11 @@ func HostFor(p *ir.Pipeline) Host {
 func RunScoped(p *ir.Pipeline, ctx *ir.Context) (ir.Value, error) {
 	return HostFor(p)(p, ctx)
 }
+
+// HasOwnHost reports whether a pipeline's scope runs on a host of its own
+// rather than on Run. A host such as Game Dev's owns the terminal while it
+// runs, so anything else that would draw there has to stay out of its way.
+func HasOwnHost(p *ir.Pipeline) bool {
+	_, ok := hosts[p.Scope]
+	return ok
+}

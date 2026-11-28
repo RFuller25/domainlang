@@ -41,6 +41,16 @@ was not built against. At *run* time the binary is still self-contained.
 requirements as a header comment, since `domain build` writes the module into
 a throwaway directory the caller never sees.
 
+The [progress bar for long loops](cli.md#progress-bars-for-long-loops) does not
+change any of this. `domain build` compiles it into every binary with a loop
+unless given `--no-progress`, and it is drawn with the standard library alone,
+so an `Advent of Code` binary is still built from a bare `go.mod`. Its cost in
+the binary is one comparison of two locals per lap. Every so often the loop
+checks whether the bar wants a reading, about every two milliseconds at its
+measured rate, and a binary whose stderr is not a terminal never draws anything.
+The codegen API leaves the bar off (`codegen.Options.Progress`), so the golden
+sources and the bench builds are what they were.
+
 A [foreign block](ref-expansions.md#foreign-block--t---text-or-a-declared-in---out) is the other
 qualification, and it is about run time rather than build time. Its source is
 embedded as a string constant and run as a subprocess exactly as the

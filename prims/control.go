@@ -288,7 +288,10 @@ func (r *resolver) resolveForLoop(stmt *ast.Statement, op *ast.Operation, cur *i
 				xs = items
 			}
 			body := bodyOf(forMeta, subNodes)
+			lp := ir.EnterLoop(ctx, "For", stmt.Pos.Line, int64(len(xs)), nil)
+			defer lp.Exit()
 			for i, x := range xs {
+				lp.Lap(int64(i), nil)
 				pushAmbientValue(x, elemType)
 				var err error
 				label := func() string { return fmt.Sprintf("For %s iter %d/%d", varName, i+1, len(xs)) }
@@ -382,7 +385,10 @@ func (r *resolver) resolveForEachLoop(stmt *ast.Statement, op *ast.Operation, cu
 			}
 			body := bodyOf(meta, subNodes)
 			v = ownLoopState(body, v, cur, meta)
+			lp := ir.EnterLoop(ctx, "For Each", stmt.Pos.Line, int64(len(xs)), nil)
+			defer lp.Exit()
 			for i, x := range xs {
+				lp.Lap(int64(i), nil)
 				pushAmbientValue(x, elemType)
 				pushAmbientValue(int64(i), ir.Int())
 				label := func() string { return fmt.Sprintf("%s iter %d/%d", display, i+1, len(xs)) }
@@ -575,7 +581,10 @@ func repeatNode(body []*ir.Node, timesM Measured, t *ir.Type, pos token.Position
 			if err != nil {
 				return nil, err
 			}
+			lp := ir.EnterLoop(ctx, "Repeat", pos.Line, n, nil)
+			defer lp.Exit()
 			for i := range n {
+				lp.Lap(i, nil)
 				label := func() string { return fmt.Sprintf("Repeat %d iter %d/%d", n, i+1, n) }
 				if v, err = runIteration(ctx, body, v, label, t); err != nil {
 					return nil, err
@@ -590,6 +599,9 @@ func whileNode(body []*ir.Node, lam *ast.Lambda, t *ir.Type, pos token.Position)
 	// Hoisted so the Eval closure can read what the optimizer records on it
 	// later — the node's Meta and this map are the same map.
 	meta := map[string]any{"kind": "while", "nodes": body, "lambda": lam}
+	// Built here, while the resolver's ambient scope is the loop's own, so
+	// the condition's sides type exactly as the condition does.
+	measure := whileMeasure(lam, t)
 	return &ir.Node{
 		Prim: "Simple Domain (While)", In: t, Out: t,
 		Display: "While", Pos: pos,
@@ -597,7 +609,11 @@ func whileNode(body []*ir.Node, lam *ast.Lambda, t *ir.Type, pos token.Position)
 		Eval: func(ctx *ir.Context, v ir.Value) (ir.Value, error) {
 			body := bodyOf(meta, body)
 			v = ownLoopState(body, v, t, meta)
+			lp := ir.EnterLoop(ctx, "While", pos.Line, 0, measure)
+			defer lp.Exit()
+			lp.Begin(v)
 			for iters := 0; ; iters++ {
+				lp.Lap(int64(iters), v)
 				r, err := evalLambda(lam, []*ir.Type{t}, v)
 				if err != nil {
 					return nil, runtimeErr("Simple Domain (While)", pos, "predicate: %v", err)
@@ -630,7 +646,10 @@ func fixedPointNode(body []*ir.Node, t *ir.Type, pos token.Position) *ir.Node {
 		Meta: meta,
 		Eval: func(ctx *ir.Context, v ir.Value) (ir.Value, error) {
 			body := bodyOf(meta, body)
+			lp := ir.EnterLoop(ctx, "Fixed Point", pos.Line, 0, nil)
+			defer lp.Exit()
 			for iters := 0; ; iters++ {
+				lp.Lap(int64(iters), nil)
 				label := func() string { return fmt.Sprintf("Fixed Point iter %d", iters+1) }
 				nv, err := runIteration(ctx, body, v, label, t)
 				if err != nil {

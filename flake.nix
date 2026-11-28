@@ -53,8 +53,9 @@
             };
 
           # Vendor hash covers charm.land/bubbletea/v2, charm.land/bubbles/v2,
-          # and their transitive dependencies (the REPL's line editor).
-          vendorHash = "sha256-BaaZD69s6Xmum7SRRUSK6YbiNWsg5w8ChtBxPirPINU=";
+          # and their transitive dependencies (the REPL's line editor, and
+          # bubbles' progress bar, which brings in harmonica).
+          vendorHash = "sha256-J75o/g6LnKwvUdwSka2U8+PsuJRkLawfFFjDeY+s0Ac=";
           subPackages = [ "cmd/domain" ];
 
           # No symbol table and no DWARF in the shipped CLI: about a quarter

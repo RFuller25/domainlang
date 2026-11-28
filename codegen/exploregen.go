@@ -85,8 +85,10 @@ func (g *gen) emitExplore(n *ir.Node, in string) string {
 		g.wl("}")
 	}
 
+	lp := g.loopEnter(n, "Explore", "0")
 	g.wl("for !%s && %s < len(%s) {", done, head, q)
 	g.in()
+	g.loopLap(lp, head)
 	g.wl("%s := %s[%s]", cur, q, head)
 	if needDepth {
 		g.wl("%s := %s[%s]", d, depth, head)
@@ -128,6 +130,7 @@ func (g *gen) emitExplore(n *ir.Node, in string) string {
 	g.wl("}")
 	g.out()
 	g.wl("}")
+	g.loopExit(lp)
 
 	switch mode {
 	case "Count":
@@ -204,8 +207,10 @@ func (g *gen) emitExploreCheapest(n *ir.Node, in string, lam *ast.Lambda,
 		g.wl("%s := %s", costs, ce)
 	}
 	g.wl("%s := false", done)
+	lp, laps := g.loopEnter(n, "Explore", "0"), g.loopCounter()
 	g.wl("for !%s {", done)
 	g.in()
+	g.countLap(lp, laps)
 	g.wl("%s, %s, %s := %s.pop()", cur, c, ok, q)
 	g.wl("if !%s { break }", ok)
 	g.wl("if %s[%s] { continue }", settled, hk(cur))
@@ -249,6 +254,7 @@ func (g *gen) emitExploreCheapest(n *ir.Node, in string, lam *ast.Lambda,
 	g.wl("}")
 	g.out()
 	g.wl("}")
+	g.loopExit(lp)
 	if needCosts {
 		return costs
 	}
@@ -320,8 +326,10 @@ func (g *gen) emitExploreTally(n *ir.Node, in string, lam *ast.Lambda,
 	g.wl("%s := map[%s][]%s{}", kids, keyGo, stateGo)
 	g.wl("%s := map[%s]bool{}", onStack, keyGo)
 	g.wl("%s := []%s{{v: %s}}", stack, frame, in)
+	lp, laps := g.loopEnter(n, "Explore", "0"), g.loopCounter()
 	g.wl("for len(%s) > 0 {", stack)
 	g.in()
+	g.countLap(lp, laps)
 	g.wl("%s := %s[len(%s)-1]", f, stack, stack)
 	g.wl("%s := %s.v", cur, f)
 	g.wl("if !%s.expanded {", f)
@@ -373,6 +381,7 @@ func (g *gen) emitExploreTally(n *ir.Node, in string, lam *ast.Lambda,
 	g.wl("%s[%s] = %s", memo, hk(cur), acc)
 	g.out()
 	g.wl("}")
+	g.loopExit(lp)
 	v := g.fresh("v")
 	g.wl("%s := %s[%s]", v, memo, hk(in))
 	return v

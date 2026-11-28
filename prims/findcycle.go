@@ -91,7 +91,14 @@ func buildFindCycleState(op *ast.Operation, args ArgSet, in *ir.Type, pos token.
 			}
 			first := map[any]int64{}
 			cur := v
+			var total int64
+			if hasLimit {
+				total = bound
+			}
+			lp := ir.EnterLoop(nil, "Find Cycle", pos.Line, total, nil)
+			defer lp.Exit()
 			for i := int64(0); ; i++ {
+				lp.Lap(i, nil)
 				if i >= bound && (hasLimit || maxLoopIterations > 0) {
 					if hasLimit {
 						return []ir.Value{int64(-1), int64(0)}, nil

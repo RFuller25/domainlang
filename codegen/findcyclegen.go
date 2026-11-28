@@ -44,8 +44,14 @@ func (g *gen) emitFindCycleState(n *ir.Node, in string) string {
 	hashed, hashedGo := asUnsupported2(n, "", func() (string, string) { return g.hashKey(keyType, k, keyGo) })
 	g.wl("%s := map[%s]int64{}", seen, hashedGo)
 	g.wl("var %s %s = %s", cur, stateGo, in)
+	total := "0"
+	if hasLimit {
+		total = bound
+	}
+	lp := g.loopEnter(n, "Find Cycle", total)
 	g.wl("for %s := int64(0); ; %s++ {", i, i)
 	g.in()
+	g.loopLap(lp, i)
 	g.wl("if %s >= %s {", i, bound)
 	g.in()
 	if !hasLimit {
@@ -65,5 +71,6 @@ func (g *gen) emitFindCycleState(n *ir.Node, in string) string {
 	g.wl("%s[%s] = %s", seen, hashed, i)
 	g.out()
 	g.wl("}")
+	g.loopExit(lp)
 	return v
 }

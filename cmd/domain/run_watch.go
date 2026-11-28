@@ -125,6 +125,17 @@ func (w *runWatcher) loop(ctx context.Context) {
 		cmd := exec.CommandContext(runCtx, w.bin, append([]string{"run", w.path}, w.flags...)...)
 		cmd.Stdin = bytes.NewReader(w.stdin)
 		cmd.Stdout, cmd.Stderr = w.stdout, w.stderr
+		// A run stopped for a change is interrupted rather than killed, so a
+		// progress bar it is drawing comes down and gives the terminal back
+		// (cursor and all) the way Ctrl+C would. One that does not stop is
+		// killed after all; where there is no interrupt to send, at once.
+		cmd.Cancel = func() error {
+			if err := cmd.Process.Signal(os.Interrupt); err != nil {
+				return cmd.Process.Kill()
+			}
+			return nil
+		}
+		cmd.WaitDelay = 2 * time.Second
 		go func() { done <- cmd.Run() }()
 
 		finished, changed := false, ""

@@ -243,6 +243,10 @@ type Context struct {
 	// elapsed. A host that has a clock maintains it; everything else leaves
 	// it at zero, which is what `frame()` and `elapsed()` then report.
 	Clock Clock
+	// Progress, when set, hears about loops while they run, so a host can say
+	// how far a long one has got (ir/progress.go). nil — every run that is not
+	// drawing a progress bar — costs each loop one nil check.
+	Progress *Progress
 	// Requests, when set, is how a fired request reaches the host that will
 	// send it. nil means nothing is listening — which is what a request under
 	// a host with no network looks like, and is indistinguishable from a

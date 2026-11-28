@@ -183,6 +183,7 @@ Shared by `run` and `build`:
 | `--quiet` | hide the compiler's performance warnings. By default `run` and `build` print, on stderr and before the program runs, every cost the compiler found and could not remove itself — see [diagnostics.md](diagnostics.md#the-compilers-opinions) |
 | `--no-optimize` | skip the optimizer; run/compile the naive pipeline (the correctness oracle) |
 | `--release` | shed Binding Vows: `run` skips them, `build` compiles them out of the binary |
+| `--no-progress` | no progress bar for long loops: `run` draws none, `build` compiles it out of the binary — see [below](#progress-bars-for-long-loops) |
 
 `run` only:
 
@@ -215,6 +216,66 @@ Two honest limits. `--stats` measures the **tree-walking interpreter**, which
 is why the header says so — do not benchmark the language with it. And it is
 `run` only: instrumenting a compiled binary would need generated
 instrumentation and its own oracle tests, so `build` does not accept it.
+
+### Progress bars for long loops
+
+A loop that runs for a while draws a progress bar on stderr, so a long run
+looks like a long run rather than a hang. It is on by default, for `domain run`
+and for every binary `domain build` makes:
+
+```
+1
+  Repeat · line 4  ████████░░░░░░░░░░░░░░░░░░░░░░  28%  1 / 4 · ~9s left
+    Map Each · line 10  ███░░░░░░░░░░░░░░░░░░░░░░░  12%  1 / 12 · 0.6s
+```
+
+Every kind of loop reports: `Repeat`, `While`, `For`, `For Each`,
+`Iterate Until Fixed Point`, `Iterate`, `Unfold`, `Find Cycle`, `Map Each` and
+`Domain Expansion: Explore`. How far through it is comes from what the loop
+knows:
+
+- a loop with a count — `Repeat`, `For`, `For Each`, `Iterate`, `Map Each`, a
+  `Find Cycle` with a `Limit:` — shows laps done out of the total;
+- a `While` whose condition is one comparison, such as
+  `Using: (x) -> length(x) < 50000001` or `Using: (n) -> n > 0`, shows how far
+  the moving side has got toward the bound (`34,012,440 → 50,000,001`). A
+  condition joined with `and`/`or`, or one that writes with `:=`, has no single
+  number to follow, so it shows a lap count instead;
+- a `Fixed Point`, an `Unfold`, an `Explore` or a `Find Cycle` without `Limit:`
+  shows laps, elements or states so far, and how long it has been running.
+
+A loop inside another counts toward the outer one's lap, so the outer bar moves
+while the inner loop works rather than sitting at `0 / 4`. Once a bar has moved
+for a second it estimates the time left from how fast it is moving. That
+estimate is a straight line: a loop that slows as it goes will overrun it.
+
+The bar keeps out of the way of everything else:
+
+- It appears only when stderr is a terminal, after the program has been running
+  for about half a second, and only for loops that have been running for a few
+  tenths of a second. A program that finishes at once never shows one, and a
+  CI log or a redirected stderr never gets one.
+- The program's output is unchanged. Lines it prints while the bar is up appear
+  above the bar, and output to a file or a pipe is not touched at all.
+- Ctrl+C takes the bar down before the program exits (status 130), and so does
+  a runtime error.
+- A `Game Dev` program owns the terminal, so it never gets a bar.
+- `--stats` and `--trace` print to stderr themselves, so `run` draws no bar with
+  either.
+
+`domain run` draws the bar with Bubble Tea, one line per loop it is inside. A
+compiled binary draws a single line with the standard library alone: a program
+that needs no module is still built with none (see
+[compiler.md](compiler.md)). That line shows the outermost loop that knows how
+far it has to go, and names the loop it is inside.
+
+Turn it off for one command with `--no-progress`. `domain build --no-progress`
+leaves the bar's code out of the binary entirely, and so does
+`domain build --recipe`: a recipe rebuilds the binary mahoraga measured, and
+mahoraga measures binaries without a bar. To turn it off everywhere, set
+`DOMAIN_PROGRESS=0`; `domain run` and every built binary read it when they
+start. The bar costs a compiled loop one comparison per lap, whether or not it
+is drawn.
 
 ### `--watch`, the answer is always the current one
 
@@ -1491,6 +1552,7 @@ compiled binary never needs its libraries again.
 | `AOC_CONTACT` | the same | an address added to the `User-Agent` of requests to the site |
 | `VISUAL`, `EDITOR` | `visualize` (`o`), the REPL's `:edit` | the editor to open, `VISUAL` first, then `EDITOR`, then `vi` |
 | `NO_COLOR`, `TERM=dumb` | diagnostics and the other styled reports | turn color off |
+| `DOMAIN_PROGRESS` | `run`, and every binary `build` makes | `0`, `off`, `false` or `no` turns off the progress bar for long loops (see [Progress bars for long loops](#progress-bars-for-long-loops)) |
 | `XDG_CACHE_HOME` | the editor's Advent of Code integration | where `domain/aoc/` caches puzzle pages and inputs (default `~/.cache`; the platform cache directory elsewhere) |
 | `XDG_STATE_HOME` | the REPL | where `domain/repl_history` lives (default `~/.local/state`) |
 | `GOOS`, `GOARCH` | `build` | cross-compile, as for `go build` |
