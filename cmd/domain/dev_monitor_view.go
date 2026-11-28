@@ -36,6 +36,10 @@ func (m devModel) monitorView() string {
 	if banner := m.monitorBanner(w); banner != "" {
 		rows = append(rows, banner)
 	}
+	// The loops the run is inside, right under the line that says it is
+	// running: how far through them it is answers "how long will this take"
+	// before anything else on the screen does.
+	rows = append(rows, m.monitorLoops(w)...)
 	rows = append(rows, "")
 	rows = append(rows, m.monitorCharts(w, chartH)...)
 	rows = append(rows, "")
@@ -145,6 +149,39 @@ func (m devModel) monitorState(w int) string {
 		return truncateVis(left, w)
 	}
 	return left + strings.Repeat(" ", gap) + right
+}
+
+// monitorLoops draws a progress bar for each loop the run has been inside
+// for a moment — the bars `domain run` draws on stderr. A run that is in no
+// long loop, or has finished, draws none, and the layout below does not move
+// for them until there is something to show.
+func (m devModel) monitorLoops(w int) []string {
+	d := m.monitor
+	if d.done != nil || d.bars == nil {
+		return nil
+	}
+	lines := d.bars.lines(w, monitorLoopLines(m.height))
+	for i, l := range lines {
+		lines[i] = truncateVis(l, w)
+	}
+	return lines
+}
+
+// monitorLoopLines is how many loop lines a terminal of this height has room
+// for, the last one saying how many more there are when they do not all fit.
+func monitorLoopLines(height int) int {
+	switch {
+	case height >= 34:
+		return 5
+	case height >= 28:
+		return 4
+	case height >= 22:
+		return 3
+	case height >= 16:
+		return 2
+	default:
+		return 1
+	}
 }
 
 // monitorBanner is the one thing, if any, the screen has to interrupt itself

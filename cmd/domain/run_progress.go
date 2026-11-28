@@ -277,13 +277,91 @@ type loopHistory struct {
 	frac      bool
 }
 
-type progressModel struct {
-	rp      *runProgress
+// loopBars is the part of a progress display that does not care where it is
+// drawn: it samples an ir.Progress, remembers each loop between samples, and
+// renders the loops worth a line. `domain run` draws its lines in a Bubble Tea
+// program of their own on stderr; the editor's run monitor draws them as a
+// section of its screen. Both sample it on their own tick, from their own event
+// loop, so it needs no lock.
+type loopBars struct {
 	loops   []ir.LoopStatus
 	history map[uint64]*loopHistory
-	width   int
 	bar     progress.Model
-	done    bool
+}
+
+func newLoopBars() *loopBars {
+	return &loopBars{
+		history: map[uint64]*loopHistory{},
+		bar:     progress.New(progress.WithDefaultBlend(), progress.WithoutPercentage()),
+	}
+}
+
+// sample takes a fresh snapshot and ages the loops in it. A loop not in the
+// snapshot has finished, and its history goes with it.
+func (b *loopBars) sample(p *ir.Progress) {
+	now := time.Now()
+	b.loops = p.Snapshot()
+	live := make(map[uint64]bool, len(b.loops))
+	for _, l := range b.loops {
+		live[l.ID] = true
+		h := b.history[l.ID]
+		if h == nil {
+			h = &loopHistory{firstSeen: now}
+			b.history[l.ID] = h
+		}
+		h.ticks++
+		if !h.frac && l.Fraction >= 0 && l.Published {
+			h.frac, h.firstFrac, h.fracAt = true, l.Fraction, now
+		}
+	}
+	for id := range b.history {
+		if !live[id] {
+			delete(b.history, id)
+		}
+	}
+}
+
+// clear forgets every loop, for a run that has ended.
+func (b *loopBars) clear() {
+	b.loops = nil
+	clear(b.history)
+}
+
+// lines renders the loops that have been running long enough to be worth a
+// line, outermost first, at most maxLines of them (the last saying how many
+// more there are). None is nil.
+func (b *loopBars) lines(width, maxLines int) []string {
+	var shown []ir.LoopStatus
+	for _, l := range b.loops {
+		if h := b.history[l.ID]; h != nil && h.ticks >= loopMinTicks {
+			shown = append(shown, l)
+		}
+	}
+	if len(shown) == 0 || maxLines <= 0 {
+		return nil
+	}
+	extra := 0
+	if len(shown) > maxLines {
+		// The last line says what was left out, so it takes one loop's place.
+		keep := max(1, maxLines-1)
+		extra = len(shown) - keep
+		shown = shown[:keep]
+	}
+	out := make([]string, 0, len(shown)+1)
+	for i, l := range shown {
+		out = append(out, b.loopLine(l, i, width))
+	}
+	if extra > 0 {
+		out = append(out, dimStyle.Render(fmt.Sprintf("%s… %d more nested", strings.Repeat("  ", len(shown)+1), extra)))
+	}
+	return out
+}
+
+type progressModel struct {
+	rp    *runProgress
+	bars  *loopBars
+	width int
+	done  bool
 }
 
 func newProgressModel(rp *runProgress) progressModel {
@@ -291,9 +369,8 @@ func newProgressModel(rp *runProgress) progressModel {
 	if tw, _, err := term.GetSize(rp.stderr.Fd()); err == nil && tw > 0 {
 		w = tw
 	}
-	m := progressModel{rp: rp, history: map[uint64]*loopHistory{}, width: w}
-	m.bar = progress.New(progress.WithDefaultBlend(), progress.WithoutPercentage())
-	m.sample()
+	m := progressModel{rp: rp, bars: newLoopBars(), width: w}
+	m.bars.sample(rp.prog)
 	return m
 }
 
@@ -305,7 +382,7 @@ func (m progressModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.done {
 			return m, nil
 		}
-		m.sample()
+		m.bars.sample(m.rp.prog)
 		return m, progressTick()
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
@@ -316,61 +393,16 @@ func (m progressModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// sample takes a fresh snapshot and ages the loops in it. A loop not in the
-// snapshot has finished, and its history goes with it.
-func (m *progressModel) sample() {
-	now := time.Now()
-	m.loops = m.rp.prog.Snapshot()
-	live := make(map[uint64]bool, len(m.loops))
-	for _, l := range m.loops {
-		live[l.ID] = true
-		h := m.history[l.ID]
-		if h == nil {
-			h = &loopHistory{firstSeen: now}
-			m.history[l.ID] = h
-		}
-		h.ticks++
-		if !h.frac && l.Fraction >= 0 && l.Published {
-			h.frac, h.firstFrac, h.fracAt = true, l.Fraction, now
-		}
-	}
-	for id := range m.history {
-		if !live[id] {
-			delete(m.history, id)
-		}
-	}
-}
-
 func (m progressModel) View() tea.View {
 	if m.done {
 		// The last frame is empty, so the bar leaves nothing behind.
 		return tea.NewView("")
 	}
-	var shown []ir.LoopStatus
-	for _, l := range m.loops {
-		if h := m.history[l.ID]; h != nil && h.ticks >= loopMinTicks {
-			shown = append(shown, l)
-		}
-	}
-	if len(shown) == 0 {
+	lines := m.bars.lines(m.width, maxLoopLines+1)
+	if len(lines) == 0 {
 		return tea.NewView(dimStyle.Render("  running · " + formatElapsed(time.Since(m.rp.start))))
 	}
-	extra := 0
-	if len(shown) > maxLoopLines {
-		extra = len(shown) - maxLoopLines
-		shown = shown[:maxLoopLines]
-	}
-	var b strings.Builder
-	for i, l := range shown {
-		if i > 0 {
-			b.WriteByte('\n')
-		}
-		b.WriteString(m.loopLine(l, i))
-	}
-	if extra > 0 {
-		fmt.Fprintf(&b, "\n%s", dimStyle.Render(fmt.Sprintf("%s… %d more nested", strings.Repeat("  ", maxLoopLines+1), extra)))
-	}
-	return tea.NewView(b.String())
+	return tea.NewView(strings.Join(lines, "\n"))
 }
 
 var (
@@ -380,7 +412,7 @@ var (
 
 // loopLine renders one loop: its name and line, a bar when it has a fraction,
 // and the numbers that say how far it has got.
-func (m progressModel) loopLine(l ir.LoopStatus, depth int) string {
+func (b *loopBars) loopLine(l ir.LoopStatus, depth, width int) string {
 	indent := strings.Repeat("  ", depth+1)
 	label := l.Kind
 	if l.Line > 0 {
@@ -409,7 +441,7 @@ func (m progressModel) loopLine(l ir.LoopStatus, depth int) string {
 		}
 		detail = append(detail, formatCount(int(l.Laps))+" "+noun)
 	}
-	if h := m.history[l.ID]; h != nil {
+	if h := b.history[l.ID]; h != nil {
 		if eta, ok := estimate(h, l.Fraction); ok {
 			detail = append(detail, "~"+eta+" left")
 		} else {
@@ -425,8 +457,8 @@ func (m progressModel) loopLine(l ir.LoopStatus, depth int) string {
 	// The bar takes what the line has left, within reason: the numbers matter
 	// more than its length.
 	used := lipgloss.Width(head) + lipgloss.Width(tail) + len(pct) + 6
-	bw := max(10, min(40, m.width-used))
-	bar := m.bar
+	bw := max(10, min(40, width-used))
+	bar := b.bar
 	bar.SetWidth(bw)
 	return head + "  " + bar.ViewAs(l.Fraction) + " " + pct + "  " + tail
 }

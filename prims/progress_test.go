@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"domain/ast"
+	"domain/eval"
 	"domain/ir"
 )
 
@@ -74,5 +75,20 @@ func TestWhileProgressSidesRefusesAnUpdate(t *testing.T) {
 	}}
 	if _, _, ok := WhileProgressSides(lam); ok {
 		t.Error("a condition with := was split for measuring")
+	}
+}
+
+// Measuring a condition is not something the program did, so a watcher of the
+// run's lambda applications — the editor's recorder — never sees it.
+func TestMeasuringIsInvisibleToTheRecorder(t *testing.T) {
+	lam, typ := whileLambda(t, "(xs) -> length(xs) < 10")
+	m := whileMeasure(lam, typ)
+	seen := 0
+	defer eval.WatchApplications(func(*ast.Lambda, []*ir.Type, []ir.Value) { seen++ })()
+	if _, _, ok := m([]ir.Value{int64(1)}); !ok {
+		t.Fatal("no reading")
+	}
+	if seen != 0 {
+		t.Errorf("the recorder saw %d application(s) the program never made", seen)
 	}
 }

@@ -2,6 +2,7 @@ package prims
 
 import (
 	"domain/ast"
+	"domain/eval"
 	"domain/ir"
 	"domain/token"
 )
@@ -108,7 +109,13 @@ func numeric(lam *ast.Lambda, t *ir.Type) bool {
 // measureSide evaluates one side of the comparison. A failure is not the
 // program's failure — the loop's own condition is what decides whether the run
 // goes on — so it only means there is no reading this time.
+//
+// It is invisible to anything watching the run's lambda applications. The
+// editor records every application for its stepper, and a measurement is not
+// something the program did: recorded, it would appear as a step the program
+// never took.
 func measureSide(lam *ast.Lambda, types []*ir.Type, v ir.Value) (float64, bool) {
+	defer eval.WatchApplications(nil)()
 	r, err := evalLambda(lam, types, v)
 	if err != nil {
 		return 0, false

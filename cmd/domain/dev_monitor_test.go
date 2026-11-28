@@ -547,3 +547,65 @@ func TestDevSampleCmdNamesItsRun(t *testing.T) {
 }
 
 var _ tea.Cmd = devSampleCmd(0)
+
+// The run monitor draws the same progress bars `domain run` draws on stderr,
+// under the line that says the run is going, for loops that have been running
+// a moment — and none once the run is over.
+func TestDevMonitorDrawsTheLoopsTheRunIsIn(t *testing.T) {
+	m := devWriteProgram(t, monitorProgram, "1\n2\n3\n")
+	next, _ := m.runProgram()
+	m = next.(devModel)
+	if m.monitor.loops == nil {
+		t.Fatal("the run was given nowhere to report its loops")
+	}
+
+	ctx := &ir.Context{Progress: m.monitor.loops}
+	outer := ir.EnterLoop(ctx, "Repeat", 4, 4, nil)
+	inner := ir.EnterLoop(ctx, "Map Each", 7, 12, nil)
+	seq := m.monitor.seq
+	for i := range loopMinTicks {
+		outer.Lap(1, nil)
+		inner.Lap(int64(6+i), nil)
+		next, _ := m.Update(devSampleMsg{seq: seq})
+		m = next.(devModel)
+	}
+	screen := ansi.Strip(m.monitorView())
+	for _, want := range []string{"Repeat · line 4", "Map Each · line 7", "1 / 4", "/ 12", "%"} {
+		if !strings.Contains(screen, want) {
+			t.Errorf("the monitor does not show %q:\n%s", want, screen)
+		}
+	}
+
+	// A loop that has only just started is not worth a line yet.
+	brief := ir.EnterLoop(ctx, "While", 9, 0, nil)
+	next, _ = m.Update(devSampleMsg{seq: seq})
+	m = next.(devModel)
+	if strings.Contains(ansi.Strip(m.monitorView()), "While · line 9") {
+		t.Error("a loop that started a moment ago already has a line")
+	}
+	brief.Exit()
+	inner.Exit()
+	outer.Exit()
+
+	m.monitor.finish(devRunResult{}, time.Second)
+	m.monitor.done = &devRunSummary{outcome: "ran"}
+	if lines := m.monitorLoops(m.width); lines != nil {
+		t.Errorf("a finished run still draws loops: %q", lines)
+	}
+}
+
+// The number of loop lines gives way on a short terminal, like everything
+// else on the screen.
+func TestDevMonitorLoopLinesFitTheTerminal(t *testing.T) {
+	prev := 0
+	for _, h := range []int{40, 30, 24, 18, 10} {
+		n := monitorLoopLines(h)
+		if n < 1 {
+			t.Errorf("height %d: %d loop lines, want at least one", h, n)
+		}
+		if prev != 0 && n > prev {
+			t.Errorf("height %d has more loop lines (%d) than a taller terminal (%d)", h, n, prev)
+		}
+		prev = n
+	}
+}

@@ -263,7 +263,9 @@ The bar keeps out of the way of everything else:
 - `--stats` and `--trace` print to stderr themselves, so `run` draws no bar with
   either.
 
-`domain run` draws the bar with Bubble Tea, one line per loop it is inside. A
+`domain run` draws the bar with Bubble Tea, one line per loop it is inside.
+The editor's run monitor draws the same bars, under the line that says the run
+is going (see [development.md](development.md#the-run-monitor)). A
 compiled binary draws a single line with the standard library alone: a program
 that needs no module is still built with none (see
 [compiler.md](compiler.md)). That line shows the outermost loop that knows how

@@ -229,9 +229,15 @@ type devMonitor struct {
 	seq     int
 	path    string
 	started time.Time
-	live    *devLive
-	out     *devOutBuf
-	prog    *progressCounter
+	// loops hears about the loops the run is inside (ir/progress.go), and
+	// bars is what the screen draws of them: the same bars `domain run` draws
+	// on stderr. Either may be nil — a monitor built without a run to watch
+	// has no loops to show.
+	loops *ir.Progress
+	bars  *loopBars
+	live  *devLive
+	out   *devOutBuf
+	prog  *progressCounter
 
 	samples []devSample
 	// every is the spacing the history currently holds, which doubles each time
@@ -326,6 +332,12 @@ func (d *devMonitor) sample() {
 		d.snap = v
 	}
 	d.live.ask()
+	if d.loops != nil {
+		if d.bars == nil {
+			d.bars = newLoopBars()
+		}
+		d.bars.sample(d.loops)
+	}
 
 	d.samples = append(d.samples, s)
 	d.compact()
@@ -360,6 +372,10 @@ func (d *devMonitor) compact() {
 // of a second short of it.
 func (d *devMonitor) finish(res devRunResult, elapsed time.Duration) {
 	d.sample()
+	// A finished run is inside no loop; the bars belong to the run as it went.
+	if d.bars != nil {
+		d.bars.clear()
+	}
 	last := d.samples[len(d.samples)-1]
 
 	sum := &devRunSummary{

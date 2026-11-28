@@ -444,6 +444,8 @@ stopped rather than as failed.
 domain expansion: development  run monitor                            day7.domain
 ────────────────────────────────────────────────────────────────────────────────
 ⣾ running  3.412s  ·  2,481,003 steps  ·  727K steps/s        stage 4/7 ██████░░
+  Repeat · line 4  ████████████████░░░░░░░░░░░░░░░░░░░░░  42%  1 / 3 · ~4s left
+    Map Each · line 6  ██████░░░░░░░░░░░░░░░░░░░░░░░  27%  270 / 1,000 · 0.9s
 
   heap in use  38.2 MB                                           peak 51.0 MB
   ▁▂▃▅▇█▇▆▅▄▃▃▄▅▆▇█▇▅▃▂▁▁▂▃▄▅▆▇█
@@ -472,7 +474,14 @@ Five questions, answered while the answer can still change what you do:
 - **Is it going, and how far has it got.** Elapsed time, the steps the run has
   taken, and which top-level stage it is on — the same depth-0 attribution
   `--stats` uses, so a loop of four hundred laps is one stage that takes a
-  while rather than four hundred units of progress.
+  while rather than four hundred units of progress. Under that line, a
+  progress bar for each loop the run has been inside for a moment: the bars
+  `domain run` draws on stderr, with the same reading of a `While`'s condition
+  and the same estimate of the time left (see
+  [Progress bars for long loops](cli.md#progress-bars-for-long-loops)). A short
+  terminal gets fewer of them, and a finished run none. Measuring a condition
+  is left out of the recording, so the stepper shows only what the program
+  did.
 - **What it is spending.** Live heap and CPU, over the whole run. The history
   halves when it is full and keeps the heavier reading of each pair, so the
   chart always covers the run from its start and the peak survives being
