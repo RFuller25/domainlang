@@ -55,6 +55,7 @@ type dmProgress struct {
 	ticks   map[uint64]int
 	fracAt  map[uint64]time.Time
 	fracIn  map[uint64]float64
+	tailMax map[uint64]int // the longest tail each loop's line has had
 
 	errOut  *os.File // the real stderr, where the bar is drawn
 	copies  sync.WaitGroup
@@ -108,6 +109,7 @@ func dmProgressStart() {
 	p := &dmProgress{
 		start: time.Now(), errOut: os.Stderr, width: 80,
 		ticks: map[uint64]int{}, fracAt: map[uint64]time.Time{}, fracIn: map[uint64]float64{},
+		tailMax: map[uint64]int{},
 		quit: make(chan struct{}), stopped: make(chan struct{}),
 	}
 	if n, err := fmt.Sscan(os.Getenv("COLUMNS"), &p.width); n != 1 || err != nil || p.width < 20 {
@@ -266,6 +268,7 @@ func (p *dmProgress) render() string {
 			delete(p.ticks, id)
 			delete(p.fracAt, id)
 			delete(p.fracIn, id)
+			delete(p.tailMax, id)
 		}
 	}
 	if len(snaps) == 0 {
@@ -320,7 +323,7 @@ func (p *dmProgress) render() string {
 		if in.id == l.id {
 			in = snaps[0].l
 		}
-		detail = append(detail, fmt.Sprintf("in %s · line %d", in.kind, in.line))
+		detail = append(detail, "in "+in.kind)
 	}
 	tail := strings.Join(detail, " · ")
 
@@ -332,9 +335,18 @@ func (p *dmProgress) render() string {
 		return head + dmFit(tail, room)
 	}
 	pct := fmt.Sprintf(" %3.0f%%  ", pick.frac*100)
-	// A fixed width, leaving room for the longest tail the line usually
-	// carries: a bar that shrank whenever the estimate appeared would jump.
-	bw := room - dmWidth(pct) - 48
+	// The bar leaves room for the longest tail this loop's line has had, so it
+	// does not shrink and grow as the estimate comes and goes.
+	p.mu.Lock()
+	if n := dmWidth(tail); n > p.tailMax[l.id] {
+		p.tailMax[l.id] = n
+	}
+	reserve := p.tailMax[l.id]
+	p.mu.Unlock()
+	if reserve < 32 {
+		reserve = 32 // room for the estimate, before it first appears
+	}
+	bw := room - dmWidth(pct) - reserve
 	if bw > 30 {
 		bw = 30
 	}
