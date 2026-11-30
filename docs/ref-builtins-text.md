@@ -88,3 +88,57 @@ Reveal: stdout
 ```output
 ..#..
 ```
+
+### Nested lists written as text
+
+Input nested to a depth the input decides — `[1,[2,[3,4]],5]` — cannot be a
+Domain type, but it can stay text and be read with these. The statement
+[`Sort Nested`](ref-expansions.md#sort-nested--listtext---listtext) sorts a
+whole list of them.
+
+| Builtin | Type | Behavior |
+|---|---|---|
+| `nestedflat(s)` | `Text -> List<(Int, Int)>` | Every number in `s`, left to right, as `(depth, value)`: how many lists enclose it, and the number. `[1,[2]]` gives `[[1, 1], [2, 2]]`; an empty list contributes nothing. **Error** if `s` is not a nested list of integers. |
+| `nestedcmp(a, b)` | `Text × Text -> Int` | `-1`, `0` or `1` as `a` orders before, level with or after `b`, by the packet ordering: numbers by value, lists element by element (the one that runs out first is smaller), a number against a list as a one-element list. |
+
+Which pairs of packets are in the right order — the sum of their positions:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n\n"
+Cursed Technique: Split Each by "\n"
+Cursed Technique: Enumerate
+Maximum Technique: Sum By
+    Using: ((i, p)) -> if nestedcmp(item(p, 0), item(p, 1)) < 0 then i + 1 else 0
+Reveal: stdout
+```
+```input
+[1,1,3,1,1]
+[1,1,5,1,1]
+
+[[1],[2,3,4]]
+[[1],4]
+
+[9]
+[[8,7,6]]
+```
+```output
+3
+```
+
+Flattened, the depth of each number is one lambda away — here the deepest:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Apply
+    Using: (s) -> nestedflat(trim(s))
+Maximum Technique: Max By
+    Using: (p) -> item(p, 0)
+Reveal: stdout
+```
+```input
+[1,[2,[3,[4]]],5]
+```
+```output
+[4, 4]
+```

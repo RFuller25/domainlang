@@ -360,16 +360,24 @@ func TestReplTTYTabCyclesThroughMultipleCandidates(t *testing.T) {
 		t.Fatalf("unexpected first completion: %q", first)
 	}
 
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
-	second := m.ti.Value()
-	if second == first {
-		t.Fatal("second tab did not advance to a different candidate")
+	// Each further Tab offers a different candidate (Sort, Sort By, Sort
+	// Nested, …) until the cycle wraps back to the first.
+	seen := map[string]bool{first: true}
+	for range 20 {
+		m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+		got := m.ti.Value()
+		if got == first {
+			if len(seen) < 2 {
+				t.Fatal("tab never advanced to a different candidate")
+			}
+			return
+		}
+		if seen[got] {
+			t.Fatalf("tab repeated %q before wrapping back to %q", got, first)
+		}
+		seen[got] = true
 	}
-
-	m = press(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
-	if third := m.ti.Value(); third != first {
-		t.Errorf("third tab should wrap back to the first candidate: got %q, want %q", third, first)
-	}
+	t.Errorf("tab never wrapped back to the first candidate %q (saw %v)", first, seen)
 }
 
 func TestReplTTYTabCompletionResetsOnOtherKey(t *testing.T) {

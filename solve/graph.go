@@ -389,3 +389,77 @@ func dmSlopeOf(s string) int8 {
 	}
 	return -1
 }
+
+// dmGridLinks is the adjacency of a grid's walkable cells (mask, row-major)
+// to their walkable neighbours, four of them or, with diag, eight.
+func dmGridLinks(rows, cols int, mask []bool, diag bool) [][][2]int64 {
+	dirs := [][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {-1, 1}, {1, -1}, {1, 1}}
+	if !diag {
+		dirs = dirs[:4]
+	}
+	adj := make([][][2]int64, rows*cols)
+	for r := 0; r < rows; r++ {
+		for c := 0; c < cols; c++ {
+			i := r*cols + c
+			if !mask[i] {
+				continue
+			}
+			for _, d := range dirs {
+				nr, nc := r+d[0], c+d[1]
+				if nr >= 0 && nr < rows && nc >= 0 && nc < cols && mask[nr*cols+nc] {
+					adj[i] = append(adj[i], [2]int64{int64(nr*cols + nc), 1})
+				}
+			}
+		}
+	}
+	return adj
+}
+
+// dmComponentGroups splits the nodes into connected pieces, the arcs read as
+// undirected, keeping only the nodes keep allows (nil keeps all). Each piece
+// lists its members in ascending index order, and the pieces come in the
+// order of their first member.
+func dmComponentGroups(adj [][][2]int64, keep []bool) [][]int {
+	n := len(adj)
+	und := make([][]int, n)
+	for u, es := range adj {
+		for _, e := range es {
+			v := int(e[0])
+			und[u] = append(und[u], v)
+			und[v] = append(und[v], u)
+		}
+	}
+	seen := make([]bool, n)
+	var groups [][]int
+	for s := 0; s < n; s++ {
+		if seen[s] || (keep != nil && !keep[s]) {
+			continue
+		}
+		seen[s] = true
+		group := []int{s}
+		for q := []int{s}; len(q) > 0; {
+			u := q[0]
+			q = q[1:]
+			for _, v := range und[u] {
+				if !seen[v] {
+					seen[v] = true
+					group = append(group, v)
+					q = append(q, v)
+				}
+			}
+		}
+		sort.Ints(group)
+		groups = append(groups, group)
+	}
+	return groups
+}
+
+// dmGroupSizes is each piece's size, largest first.
+func dmGroupSizes(groups [][]int) []int64 {
+	out := make([]int64, len(groups))
+	for i, g := range groups {
+		out[i] = int64(len(g))
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] > out[j] })
+	return out
+}

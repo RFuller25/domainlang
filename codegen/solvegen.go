@@ -25,6 +25,7 @@ func (g *gen) emitSolveLinearSystem(n *ir.Node, in string) string {
 		solve.ModeInteger:  "dmLinSolveInt",
 		solve.ModeFloat:    "dmLinSolveFloat",
 		solve.ModeSmallest: "dmLinSolveSmallest",
+		solve.ModeXor:      "dmLinSolveXor",
 	}[n.Meta["mode"].(string)]
 	v, err := g.fresh("v"), g.fresh("err")
 	g.wl("%s, %s := %s(%s)", v, err, fn, in)
@@ -328,6 +329,96 @@ func (g *gen) emitCompressCoordinates(n *ir.Node, in string) string {
 	g.wl("%s[%s][%s] = %s[%s][%s]", v, i, k, cc, k, i)
 	g.out()
 	g.wl("}")
+	g.out()
+	g.wl("}")
+	return v
+}
+
+// emitComponentGroups is Connected Components with Answer: Sizes or Groups,
+// over solve's dmComponentGroups like the interpreter.
+func (g *gen) emitComponentGroups(n *ir.Node, in string) string {
+	g.solveHelper("graph.go")
+	groups := g.fresh("groups")
+	isGraph, _ := n.Meta["graph"].(bool)
+	member := ""
+	if isGraph {
+		adj := g.graphAdjOf(n, in)
+		g.wl("%s := dmComponentGroups(%s, nil)", groups, adj)
+		member = asUnsupported1(n, "", func() string { return g.goType(n.In.Elem) })
+	} else {
+		g.helper("dmGrid", declGrid)
+		mask := g.emitCellMask(n, in)
+		diag, _ := n.Meta["diagonal"].(bool)
+		g.wl("%s := dmComponentGroups(dmGridLinks(%s.rows, %s.cols, %s, %t), %s)", groups, in, in, mask, diag, mask)
+		member = g.pointGo()
+	}
+	if n.Meta["answer"] == "Sizes" {
+		v := g.fresh("sizes")
+		g.wl("%s := dmGroupSizes(%s)", v, groups)
+		return v
+	}
+	v, grp, k, m := g.fresh("v"), g.fresh("grp"), g.fresh("k"), g.fresh("m")
+	g.wl("%s := make([][]%s, len(%s))", v, member, groups)
+	g.wl("for %s, %s := range %s {", k, grp, groups)
+	g.in()
+	g.wl("%s[%s] = make([]%s, len(%s))", v, k, member, grp)
+	g.wl("for i, %s := range %s {", m, grp)
+	g.in()
+	if isGraph {
+		g.wl("%s[%s][i] = %s.nodes[%s]", v, k, in, m)
+	} else {
+		g.wl("%s[%s][i] = %s{int64(%s / %s.cols), int64(%s %% %s.cols)}", v, k, member, m, in, m, in)
+	}
+	g.out()
+	g.wl("}")
+	g.out()
+	g.wl("}")
+	return v
+}
+
+func init() {
+	builtins.SetEmit("nestedflat", func(e builtins.Emitter, a []string, _ []*ir.Type) (string, *ir.Type, error) {
+		src, imports := solve.Decls("nested.go")
+		e.Helper("dmSolve:nested.go", src, imports...)
+		e.Helper("dmFail", declFail, "fmt", "os")
+		pt, err := e.PointGo()
+		if err != nil {
+			return "", nil, err
+		}
+		return `func(s string) []` + pt + ` {
+	flat, err := dmNestedFlat(s)
+	if err != nil {
+		dmFail("nestedflat: %v", err)
+	}
+	out := make([]` + pt + `, len(flat))
+	for i, p := range flat {
+		out[i] = ` + pt + `{p[0], p[1]}
+	}
+	return out
+}(` + a[0] + ")", ir.List(ir.Tuple(ir.Int(), ir.Int())), nil
+	})
+	builtins.SetEmit("nestedcmp", func(e builtins.Emitter, a []string, _ []*ir.Type) (string, *ir.Type, error) {
+		src, imports := solve.Decls("nested.go")
+		e.Helper("dmSolve:nested.go", src, imports...)
+		e.Helper("dmFail", declFail, "fmt", "os")
+		return `func(x, y string) int64 {
+	c, err := dmNestedCmp(x, y)
+	if err != nil {
+		dmFail("nestedcmp: %v", err)
+	}
+	return c
+}(` + a[0] + ", " + a[1] + ")", ir.Int(), nil
+	})
+}
+
+func (g *gen) emitSortNested(n *ir.Node, in string) string {
+	g.helper("dmFail", declFail, "fmt", "os")
+	g.solveHelper("nested.go")
+	v, err := g.fresh("v"), g.fresh("err")
+	g.wl("%s, %s := dmNestedSort(%s)", v, err, in)
+	g.wl("if %s != nil {", err)
+	g.in()
+	g.wl(`dmFail("Sort Nested: %%v", %s)`, err)
 	g.out()
 	g.wl("}")
 	return v

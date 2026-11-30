@@ -319,6 +319,8 @@ var argNames = []string{
 	// Find Cycle's step form: how many steps to try, and what to compare
 	// states by.
 	"Limit", "Key",
+	// Connected Components reports a count, the sizes, or the groups.
+	"Answer",
 	// Fold's final expression over the finished accumulator.
 	"Then",
 	// The graph searches name their endpoints. They are deliberately not
@@ -452,6 +454,9 @@ var Core = []*Primitive{
 	largestClique,
 	longestPath,
 	compressCoordinates,
+	fastForward,
+	evolveCounts,
+	sortNested,
 	// Before the grid searches and Sort: a foreign block's phrase is a bare
 	// language name, which no other matcher accepts, but the registry is
 	// ordered specific-first and this is as specific as a matcher gets.

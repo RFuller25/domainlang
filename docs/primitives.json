@@ -667,7 +667,7 @@
     "id": "Connected Components",
     "keyword": "Domain Expansion",
     "signature": "Grid\u003cT\u003e × (T → Bool) → Int | Graph\u003cK\u003e → Int",
-    "summary": "How many 4-connected regions of matching cells the grid contains (union-find).",
+    "summary": "How many 4-connected regions of matching cells the grid contains (union-find); Answer: Sizes or Groups gives the pieces.",
     "anchor": "connected-components",
     "page": "ref-expansions.md"
   },
@@ -677,6 +677,14 @@
     "signature": "Grid\u003cInt\u003e → Grid\u003cInt\u003e | Graph\u003cK\u003e × Start: → Map\u003cK,Int\u003e",
     "summary": "Minimum entry-cost from a start to every cell (4-connectivity, min-heap).",
     "anchor": "dijkstra",
+    "page": "ref-expansions.md"
+  },
+  {
+    "id": "Evolve Counts",
+    "keyword": "Domain Expansion",
+    "signature": "List\u003cT\u003e × (T → List\u003cT\u003e) × Times: N → Map\u003cT, Int\u003e",
+    "summary": "How many of each element there are after N steps of replacing each by its successors.",
+    "anchor": "evolve-counts",
     "page": "ref-expansions.md"
   },
   {
@@ -693,6 +701,14 @@
     "signature": "List\u003cInt\u003e → Int",
     "summary": "The next (or previous, or Index:) term of a sequence, exactly, by finite differences.",
     "anchor": "extrapolate",
+    "page": "ref-expansions.md"
+  },
+  {
+    "id": "Fast Forward",
+    "keyword": "Domain Expansion",
+    "signature": "S × (S → S) × Times: N → S",
+    "summary": "The state after N steps, skipping ahead once a state repeats.",
+    "anchor": "fast-forward",
     "page": "ref-expansions.md"
   },
   {
@@ -811,7 +827,7 @@
     "id": "Solve Linear System",
     "keyword": "Domain Expansion",
     "signature": "List\u003cList\u003cInt\u003e\u003e → List\u003cInt\u003e | List\u003cFloat\u003e",
-    "summary": "Solves equations given as coefficients then right-hand side, exactly; Mode picks Integer, Float or Smallest.",
+    "summary": "Solves equations given as coefficients then right-hand side, exactly; Mode picks Integer, Float, Smallest or Xor (over GF(2), fewest ones).",
     "anchor": "solve-linear-system",
     "page": "ref-expansions.md"
   },
@@ -829,6 +845,14 @@
     "signature": "List\u003cT\u003e × (T → K) → List\u003cT\u003e",
     "summary": "Stable sort by the lambda's Int key, ascending by default.",
     "anchor": "sort-by",
+    "page": "ref-expansions.md"
+  },
+  {
+    "id": "Sort Nested",
+    "keyword": "Domain Expansion",
+    "signature": "List\u003cText\u003e → List\u003cText\u003e",
+    "summary": "Nested lists written as text, sorted by the packet ordering.",
+    "anchor": "sort-nested",
     "page": "ref-expansions.md"
   },
   {

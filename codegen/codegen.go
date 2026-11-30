@@ -764,6 +764,12 @@ func (g *gen) emitNode(n *ir.Node, in string) string {
 		return g.emitLongestPath(n, in)
 	case "Compress Coordinates":
 		return g.emitCompressCoordinates(n, in)
+	case "Fast Forward":
+		return g.emitFastForward(n, in)
+	case "Evolve Counts":
+		return g.emitEvolveCounts(n, in)
+	case "Sort Nested":
+		return g.emitSortNested(n, in)
 	case "Subsets":
 		return g.emitSubsets(n, in)
 	case "BFS":
@@ -829,6 +835,9 @@ func (g *gen) emitNode(n *ir.Node, in string) string {
 	case "Explore":
 		return g.emitExplore(n, in)
 	case "Connected Components":
+		if _, ok := n.Meta["answer"]; ok {
+			return g.emitComponentGroups(n, in)
+		}
 		if isGraph, _ := n.Meta["graph"].(bool); isGraph {
 			return g.emitGraphComponents(n, in)
 		}

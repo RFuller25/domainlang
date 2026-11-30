@@ -268,3 +268,104 @@ func dmLinSolveSmallest(rows [][]int64) ([]int64, error) {
 	}
 	return bestSol, nil
 }
+
+// dmLinSolveXor solves the system over GF(2) — every number taken mod 2, and
+// addition is exclusive or — and returns the solution with the fewest ones,
+// or an empty list when there is none: "which buttons, pressed once each,
+// toggle exactly these lights", with the fewest presses. Pressing a button
+// twice undoes it, which is why each unknown is 0 or 1.
+//
+// Elimination leaves each pivot unknown a function of the free ones, and the
+// free ones are searched exhaustively for the lightest solution; more than 24
+// of them is refused, since that search would not finish.
+func dmLinSolveXor(rows [][]int64) ([]int64, error) {
+	if len(rows) == 0 {
+		return nil, errors.New("no equations to solve")
+	}
+	width := len(rows[0])
+	if width < 2 {
+		return nil, errors.New("each equation needs at least one coefficient and a right-hand side")
+	}
+	m := make([][]bool, len(rows))
+	for i, r := range rows {
+		if len(r) != width {
+			return nil, fmt.Errorf("equation %d has %d numbers, but equation 0 has %d — "+
+				"every equation lists one coefficient per unknown, then the right-hand side", i, len(r), width)
+		}
+		m[i] = make([]bool, width)
+		for j, v := range r {
+			m[i][j] = v%2 != 0
+		}
+	}
+	n := width - 1
+	var pivots []int
+	row := 0
+	for col := 0; col < n && row < len(m); col++ {
+		p := -1
+		for i := row; i < len(m); i++ {
+			if m[i][col] {
+				p = i
+				break
+			}
+		}
+		if p < 0 {
+			continue
+		}
+		m[row], m[p] = m[p], m[row]
+		for i := range m {
+			if i != row && m[i][col] {
+				for j := col; j < width; j++ {
+					m[i][j] = m[i][j] != m[row][j]
+				}
+			}
+		}
+		pivots = append(pivots, col)
+		row++
+	}
+	for i := row; i < len(m); i++ {
+		if m[i][n] {
+			return []int64{}, nil
+		}
+	}
+	isPivot := make([]bool, n)
+	for _, c := range pivots {
+		isPivot[c] = true
+	}
+	var free []int
+	for j := 0; j < n; j++ {
+		if !isPivot[j] {
+			free = append(free, j)
+		}
+	}
+	if len(free) > 24 {
+		return nil, fmt.Errorf("%d unknowns are left free, and searching 2^%d choices of them would not finish", len(free), len(free))
+	}
+	best := -1
+	var bestSol []int64
+	sol := make([]int64, n)
+	for mask := 0; mask < 1<<len(free); mask++ {
+		weight := 0
+		for k, f := range free {
+			sol[f] = int64(mask >> k & 1)
+			weight += mask >> k & 1
+		}
+		for i, col := range pivots {
+			x := m[i][n]
+			for k, f := range free {
+				if m[i][f] && mask>>k&1 == 1 {
+					x = !x
+				}
+			}
+			sol[col] = 0
+			if x {
+				sol[col] = 1
+				weight++
+			}
+		}
+		if best < 0 || weight < best {
+			best = weight
+			bestSol = append(bestSol[:0], sol...)
+		}
+	}
+	return bestSol, nil
+}

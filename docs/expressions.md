@@ -7,7 +7,7 @@ how to combine two of them.
 
 This page covers lambdas, operators, conditionals, naming and updating values,
 and the two things that sit between expressions and the pipeline: stage
-bindings and pipeline bodies. The 217 builtin functions are on
+bindings and pipeline bodies. The 219 builtin functions are on
 [their own pages](#builtin-functions).
 
 Expressions are type-checked with the rest of the program, before anything
@@ -659,7 +659,7 @@ time fails the whole expression.
 
 ## Builtin functions
 
-There are 217 builtin functions. They behave identically whether the program
+There are 219 builtin functions. They behave identically whether the program
 is interpreted or compiled, down to the wording of their error messages.
 Looking for a job on a list, map or set rather than a function name?
 [lists-and-maps.md](lists-and-maps.md) lists every one, with the pipeline

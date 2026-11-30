@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-//go:embed linear.go extrapolate.go area.go graph.go ranges.go compress.go
+//go:embed linear.go extrapolate.go area.go graph.go ranges.go compress.go nested.go
 var files embed.FS
 
 var importBlock = regexp.MustCompile(`(?s)import \((.*?)\)\n`)
@@ -44,12 +44,14 @@ const (
 	ModeInteger  = "Integer"
 	ModeFloat    = "Float"
 	ModeSmallest = "Smallest"
+	ModeXor      = "Xor"
 )
 
 // LinearInt, LinearFloat and LinearSmallest are the three modes of Solve
 // Linear System; see linear.go.
 func LinearInt(rows [][]int64) ([]int64, error)       { return dmLinSolveInt(rows) }
 func LinearFloat(rows [][]int64) ([]float64, error)   { return dmLinSolveFloat(rows) }
+func LinearXor(rows [][]int64) ([]int64, error)       { return dmLinSolveXor(rows) }
 func LinearSmallest(rows [][]int64) ([]int64, error)  { return dmLinSolveSmallest(rows) }
 func Extrapolate(xs []int64, at int64) (int64, error) { return dmExtrapolate(xs, at) }
 func PolygonArea(pts [][2]int64) (float64, error)     { return dmPolygonArea(pts) }
@@ -71,3 +73,17 @@ func MapRanges(ranges [][2]int64, rules [][]int64) ([][2]int64, error) {
 	return dmMapRanges(ranges, rules)
 }
 func Compress(cols [][]int64, gaps bool) [][]int64 { return dmCompress(cols, gaps) }
+
+// ComponentGroups, GroupSizes and GridLinks back Connected Components'
+// Answer: Sizes and Groups; see graph.go.
+func ComponentGroups(adj [][][2]int64, keep []bool) [][]int { return dmComponentGroups(adj, keep) }
+func GroupSizes(groups [][]int) []int64                     { return dmGroupSizes(groups) }
+func GridLinks(rows, cols int, mask []bool, diag bool) [][][2]int64 {
+	return dmGridLinks(rows, cols, mask, diag)
+}
+
+// NestedFlat, NestedCmp and NestedSort read nested lists written as text; see
+// nested.go.
+func NestedFlat(s string) ([][2]int64, error)  { return dmNestedFlat(s) }
+func NestedCmp(a, b string) (int64, error)     { return dmNestedCmp(a, b) }
+func NestedSort(xs []string) ([]string, error) { return dmNestedSort(xs) }

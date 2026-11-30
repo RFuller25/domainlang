@@ -162,6 +162,7 @@ optimizer is allowed to substitute.
 | BFS over an **implicit** state space | `Domain Expansion: Explore` + `Using:` successor lambda — states, not cells |
 | the shortest path itself, not its length | `Domain Expansion: Shortest Path` `Start:`/`Goal:` → `List<K>` |
 | counting pieces of an explicit graph | `Domain Expansion: Connected Components` over a `Graph<K>` — no predicate |
+| the size of each piece, or the pieces themselves ("multiply the three largest circuits") | `Connected Components` with `Answer: Sizes` (largest first) or `Answer: Groups` — grid or graph |
 | fewest moves to a goal | `Domain Expansion: Explore` `Mode: Steps` + `Until:` |
 | reachable-state count | `Domain Expansion: Explore` `Mode: Count` |
 | shortest distances to every state | `Domain Expansion: Explore` `Mode: Distances` → `Map<S, Int>` |
@@ -214,6 +215,7 @@ All expression builtins; all compile.
 | `SolveLinear2x2(...)` | expr `solve2x2(a, b, c, d, e, f)` — exact integer arithmetic; errors instead of returning floats |
 | `GaussianElimination(rows)` | prim `Domain Expansion: Solve Linear System` — any size, exact; an empty list when there is no integer solution |
 | "fewest presses" — the smallest non-negative integer solution of an underdetermined system | `Solve Linear System` with `Mode: Smallest` |
+| lights toggled by buttons — fewest presses over GF(2) | `Solve Linear System` with `Mode: Xor` |
 | `NextInSequence(xs)` (finite differences) | prim `Domain Expansion: Extrapolate` — `Mode: Previous` for the term before, `Index: n` for any term, quadratic growth included |
 | `Shoelace(pts)` / Pick's theorem | prim `Domain Expansion: Polygon Area` — `Mode: Interior` for the enclosed tiles, `Mode: Cells` for a trench and what it encloses |
 
@@ -242,6 +244,7 @@ All expression builtins; all compile.
 |---|---|
 | `IsRepeatedPattern(s)` | expr `repeats(s)` |
 | `MD5(s)` | expr `md5(s)` — 32 lowercase hex digits |
+| compare / sort nested `[1,[2,3]]` packets | expr `nestedcmp(a, b)`, prim `Domain Expansion: Sort Nested`; `nestedflat(s)` for `(depth, value)` pairs |
 | `CountOccurrences(s, sub)` | expr `occurrences(s, sub)` |
 | `len(s)` | expr `length(s)` — runes |
 | `s[i]` | expr `charat(s, i)` |
@@ -280,3 +283,5 @@ cannot stand in for its 2-parameter lambda.
 | Classic helper | In Domain |
 |---|---|
 | "find the loop, then do the arithmetic" | prim `Maximum Technique: Find Cycle` over an `Iterate` trajectory → `(start, period)` |
+| "the state after 1,000,000,000 steps" | prim `Domain Expansion: Fast Forward` — finds the loop and does the arithmetic for you |
+| "how many after 256 days" — lanternfish, polymers, splitting stones | prim `Domain Expansion: Evolve Counts` — counts per kind, not the population |

@@ -51,7 +51,7 @@ var solveLinearSystem = &Primitive{
 					"the right-hand side — got %s", in)}
 		}
 		mode, err := modeArg(args, "Solve Linear System", solve.ModeInteger,
-			[]string{solve.ModeInteger, solve.ModeFloat, solve.ModeSmallest}, pos)
+			[]string{solve.ModeInteger, solve.ModeFloat, solve.ModeSmallest, solve.ModeXor}, pos)
 		if err != nil {
 			return nil, err
 		}
@@ -84,6 +84,10 @@ var solveLinearSystem = &Primitive{
 				case solve.ModeSmallest:
 					var xs []int64
 					xs, err = solve.LinearSmallest(rows)
+					res = intValues(xs)
+				case solve.ModeXor:
+					var xs []int64
+					xs, err = solve.LinearXor(rows)
 					res = intValues(xs)
 				default:
 					var xs []int64
@@ -341,6 +345,138 @@ var compressCoordinates = &Primitive{
 						t[k] = cc[k][i]
 					}
 					out[i] = t
+				}
+				return out, nil
+			},
+		}, nil
+	},
+}
+
+// modeArgNamed is modeArg for an argument other than Mode:.
+func modeArgNamed(args ArgSet, prim, name, def string, modes []string, pos token.Position) (string, error) {
+	got, ok := args.Ident(name)
+	if !ok {
+		return def, nil
+	}
+	for _, m := range modes {
+		if strings.EqualFold(got, m) {
+			return m, nil
+		}
+	}
+	sorted := append([]string(nil), modes...)
+	sort.Strings(sorted)
+	return "", &ResolveError{Pos: pos,
+		Msg: fmt.Sprintf("%s: unknown %s %q (%s)", prim, name, got, strings.Join(sorted, ", "))}
+}
+
+// componentGroupsNode is Connected Components with Answer: Sizes or Groups:
+// the pieces themselves, or how big each is (largest first), over a Graph
+// (arcs read as undirected) or over a Grid's cells that Using: accepts.
+func componentGroupsNode(args ArgSet, in *ir.Type, answer string, pos token.Position) (*ir.Node, error) {
+	const prim = "Connected Components"
+	meta := map[string]any{"answer": answer}
+	var member *ir.Type
+	var lam *ast.Lambda
+	diagonal := false
+	switch {
+	case in != nil && in.Kind == ir.KGraph:
+		meta["graph"] = true
+		member = in.Elem
+	case in != nil && in.Kind == ir.KGrid:
+		var err error
+		if lam, err = requireLambda(args, 1, prim, pos); err != nil {
+			return nil, err
+		}
+		if err := requirePredicate(lam, in.Elem, prim, pos); err != nil {
+			return nil, err
+		}
+		if diagonal, err = connectivity(args, prim, pos); err != nil {
+			return nil, err
+		}
+		meta["lambda"], meta["diagonal"] = lam, diagonal
+		member = ir.Tuple(ir.Int(), ir.Int())
+	default:
+		return nil, &ResolveError{Pos: pos, Msg: fmt.Sprintf("Connected Components expects a Grid or a Graph, got %s", in)}
+	}
+	out := ir.List(ir.Int())
+	if answer == "Groups" {
+		out = ir.List(ir.List(member))
+	}
+	return &ir.Node{
+		Prim: prim, In: in, Out: out,
+		Display: "Connected Components (" + answer + ")", Meta: meta, Pos: pos,
+		Eval: func(_ *ir.Context, v ir.Value) (ir.Value, error) {
+			var groups [][]int
+			name := func(i int) ir.Value { return nil }
+			switch g := v.(type) {
+			case *ir.GraphValue:
+				groups = solve.ComponentGroups(graphAdj(g), nil)
+				name = func(i int) ir.Value { return g.NodeAt(i) }
+			case *ir.GridValue:
+				mask, err := walkableMask(g, lam, in.Elem, prim, pos)
+				if err != nil {
+					return nil, err
+				}
+				groups = solve.ComponentGroups(solve.GridLinks(g.Rows, g.Cols, mask, diagonal), mask)
+				cols := g.Cols
+				name = func(i int) ir.Value { return []ir.Value{int64(i / cols), int64(i % cols)} }
+			default:
+				return nil, runtimeErr(prim, pos, "expected a Grid or a Graph, got %s", ir.DescribeValue(v))
+			}
+			if answer == "Sizes" {
+				return intValues(solve.GroupSizes(groups)), nil
+			}
+			res := make([]ir.Value, len(groups))
+			for i, grp := range groups {
+				ms := make([]ir.Value, len(grp))
+				for k, m := range grp {
+					ms[k] = name(m)
+				}
+				res[i] = ms
+			}
+			return res, nil
+		},
+	}, nil
+}
+
+// ---------------------------------------------------------------------------
+// Domain Expansion: Sort Nested — List<Text> -> List<Text>. Nested lists
+// written as text (`[1,[2,3]]`), sorted by the packet ordering: numbers by
+// value, lists element by element, a number against a list as a one-element
+// list. Stable. See solve/nested.go.
+// ---------------------------------------------------------------------------
+
+var sortNested = &Primitive{
+	ID:      "Sort Nested",
+	Keyword: "Domain Expansion",
+	Match:   func(op *ast.Operation) bool { return hasWord(op, "Sort") && hasWord(op, "Nested") },
+	Build: func(op *ast.Operation, args ArgSet, in *ir.Type, pos token.Position) (*ir.Node, error) {
+		if !in.Equal(ir.List(ir.Text())) {
+			return nil, &ResolveError{Pos: pos, Msg: fmt.Sprintf(
+				"Sort Nested expects a List<Text> of nested lists like [1,[2,3]], got %s", in)}
+		}
+		return &ir.Node{
+			Prim: "Sort Nested", In: in, Out: in, Display: "Sort Nested", Pos: pos,
+			Eval: func(_ *ir.Context, v ir.Value) (ir.Value, error) {
+				vs, err := ir.AsList(v)
+				if err != nil {
+					return nil, runtimeErr("Sort Nested", pos, "%v", err)
+				}
+				xs := make([]string, len(vs))
+				for i, x := range vs {
+					s, ok := x.(string)
+					if !ok {
+						return nil, runtimeErr("Sort Nested", pos, "element %d is not Text", i)
+					}
+					xs[i] = s
+				}
+				sorted, err := solve.NestedSort(xs)
+				if err != nil {
+					return nil, runtimeErr("Sort Nested", pos, "%v", err)
+				}
+				out := make([]ir.Value, len(sorted))
+				for i, s := range sorted {
+					out[i] = s
 				}
 				return out, nil
 			},

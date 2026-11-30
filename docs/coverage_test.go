@@ -175,7 +175,7 @@ var coveredSections = map[string][]string{
 	"ref-builtins-list.md":        {"Lists", "First-order list operations", "Tuples", "Ranges"},
 	"ref-builtins-collections.md": {"Maps", "Sets", "Graphs", "Building and updating a collection"},
 	"ref-builtins-math.md":        {"Math / number theory", "Floats"},
-	"ref-builtins-text.md":        {"Text"},
+	"ref-builtins-text.md":        {"Text", "Nested lists written as text"},
 	"ref-builtins-bits.md":        {"Bit operations", "Logic", "Number theory"},
 	"ref-builtins-records.md":     {"Records", "Grids", "Points and grid geometry", "Sparse grids"},
 	// The Game Dev scope's Part roles. By name rather than by heading for the

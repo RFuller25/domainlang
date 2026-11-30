@@ -387,6 +387,13 @@ var connectedComponents = &Primitive{
 	Keyword: "Domain Expansion",
 	Match:   func(op *ast.Operation) bool { return hasWord(op, "Connected") && hasWord(op, "Components") },
 	Build: func(op *ast.Operation, args ArgSet, in *ir.Type, pos token.Position) (*ir.Node, error) {
+		answer, err := modeArgNamed(args, "Connected Components", "Answer", "Count", []string{"Count", "Sizes", "Groups"}, pos)
+		if err != nil {
+			return nil, err
+		}
+		if answer != "Count" {
+			return componentGroupsNode(args, in, answer, pos)
+		}
 		if in != nil && in.Kind == ir.KGraph {
 			// Weakly connected: the arcs are read as undirected, which is what
 			// "how many separate pieces is this" almost always means. No

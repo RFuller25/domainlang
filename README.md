@@ -196,7 +196,7 @@ What you get:
   line into a typed record.
 - **Types** checked before the program runs: Int, Float, Text, Bool, List,
   Tuple, Record, Map, Set, Grid, Sparse (an unbounded plane) and Graph.
-- **Lambdas** with 217 builtins for lists, text, maths, bits, points and
+- **Lambdas** with 219 builtins for lists, text, maths, bits, points and
   grids — and, where a lambda is not enough, an indented pipeline in its
   place.
 - **Grid and graph searches** as one-liners: BFS, Dijkstra, flood fill,

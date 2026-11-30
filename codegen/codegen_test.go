@@ -2103,6 +2103,90 @@ Reveal: stdout
 			input: "162,817,812\n57,618,57\n906,360,560\n162,817,812",
 		},
 		{
+			name: "evolve counts over ints and over list elements",
+			src: `Cursed Energy: stdin
+Cursed Technique: Extract Integers
+Channel "fish":
+    Domain Expansion: Evolve Counts 80
+        Using: (t) -> if t = 0 then list(6, 8) else list(t - 1)
+    Cursed Technique: Apply
+        Using: (m) -> sum(values(m))
+Channel "pairs":
+    Cursed Technique: Map Each
+        Using: (t) -> list(t, t + 1)
+    Domain Expansion: Evolve Counts
+        Using: (p) -> if item(p, 0) > 2 then list(p) else list(list(item(p, 0) + 1, item(p, 1)), p)
+        Times: 4
+Maximum Technique: Combine
+    From: fish, pairs
+    Using: (a, b) -> tuple(a, b)
+Reveal: stdout
+`,
+			input: "3,4,3,1,2",
+		},
+		{
+			name: "fast forward, plain and keyed",
+			src: `Cursed Energy: stdin
+Cursed Technique: Extract Integers
+Channel "plain":
+    Cursed Technique: Take Item 0
+    Domain Expansion: Fast Forward 1000000000
+        Using: (s) -> mod(s * s + 1, 1000)
+Channel "keyed":
+    Cursed Technique: Apply
+        Using: (xs) -> tuple(item(xs, 0), 0)
+    Domain Expansion: Fast Forward
+        Using: (s) -> tuple(mod(item(s, 0) * 3 + 1, 17), item(s, 1) + 1)
+        Key: (s) -> item(s, 0)
+        Times: 999999937
+Channel "zero":
+    Cursed Technique: Take Item 0
+    Domain Expansion: Fast Forward 0
+        Using: (s) -> s + 1
+Maximum Technique: Combine
+    From: plain, keyed, zero
+    Using: (a, b, c) -> tuple(a, b, c)
+Reveal: stdout
+`,
+			input: "7",
+		},
+		{
+			name: "xor systems, component answers and nested lists",
+			src: `Cursed Energy: stdin
+Cursed Technique: Split Text by "\n\n"
+Channel "xor":
+    Cursed Technique: Take Item 0
+    Cursed Technique: Split Text by "\n"
+    Cursed Technique: Extract Integers
+    Domain Expansion: Solve Linear System
+        Mode: Xor
+Channel "grid":
+    Cursed Technique: Take Item 1
+    Channeled Energy: Convert To Grid
+    Domain Expansion: Connected Components
+        Using: (c) -> c = "#"
+        Answer: Groups
+        Mode: 8
+Channel "sizes":
+    Cursed Technique: Take Item 1
+    Channeled Energy: Convert To Grid
+    Domain Expansion: Connected Components
+        Using: (c) -> c = "#"
+        Answer: Sizes
+Channel "nested":
+    Cursed Technique: Take Item 2
+    Cursed Technique: Split Text by "\n"
+    Domain Expansion: Sort Nested
+    Cursed Technique: Apply
+        Using: (xs) -> tuple(xs, nestedcmp(item(xs, 0), item(xs, 1)), nestedflat(last(xs)))
+Maximum Technique: Combine
+    From: xor, grid, sizes, nested
+    Using: (a, b, c, d) -> tuple(a, b, c, d)
+Reveal: stdout
+`,
+			input: "0 0 0 0 1 1 0\n0 1 0 0 0 1 1\n0 0 1 1 1 0 1\n1 1 0 1 0 0 0\n\n#.#\n.#.\n#..\n\n[[1],4]\n[1,[2,[3]]]\n[]\n[3]\n[[]]",
+		},
+		{
 			name: "permutations order and count",
 			src: `Cursed Energy: stdin
 Cursed Technique: Split Text by ","

@@ -236,7 +236,7 @@ Four things worth noticing:
 - `if … then … else …` is an expression with lazy arms, so
   `if length(xs) = 0 then -1 else first(xs)` is safe. `and` and `or`
   short-circuit.
-- There are 217 builtins available inside lambdas — lists, math, text, bits,
+- There are 219 builtins available inside lambdas — lists, math, text, bits,
   points, grids, sparse planes. The full table is in
   [expressions.md](expressions.md).
 
@@ -464,6 +464,11 @@ expansion that does it exactly:
 | The puzzle wants | Expansion |
 |---|---|
 | simultaneous equations (two buttons, one prize), or the fewest presses that reach some counters | `Solve Linear System` (`Mode: Smallest` for the fewest) |
+| the fewest buttons that toggle exactly these lights | `Solve Linear System` with `Mode: Xor` |
+| the state after a billion steps of something that loops | `Fast Forward` |
+| how many fish (or stones, or pairs) after 256 rounds of multiplying | `Evolve Counts` |
+| the sizes of the separate groups, not just how many | `Connected Components` with `Answer: Sizes` |
+| packets of lists nested in lists, compared or sorted | `Sort Nested`, and `nestedcmp` / `nestedflat` |
 | the next term of a sequence, or the value at step 26501365 of one that grows quadratically | `Extrapolate` (`Index:` for any step) |
 | the area a loop of corners encloses, or the tiles inside it | `Polygon Area` (`Mode: Interior`, `Mode: Cells`) |
 | the three wires whose cutting splits the network | `Minimum Cut` |

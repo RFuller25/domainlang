@@ -7,7 +7,7 @@ go-to-definition, quick fixes) via the built-in language server (`domain
 lsp`). Wiring is in [docs/tooling.md](../docs/tooling.md).
 
 **Both grammars are generated from the language itself** — the primitives from
-`prims.AllPrimitives()`, all 217 builtins from `typecheck.Builtins`, the keywords from
+`prims.AllPrimitives()`, all 219 builtins from `typecheck.Builtins`, the keywords from
 `ast.Keywords`, the prelude's Shikigami from `prims.PreludeNames()`. `go test
 ./editors -update` rewrites them and every other run fails if they are stale,
 because a hand-maintained copy of a 208-entry list is a copy that falls behind

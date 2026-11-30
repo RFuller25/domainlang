@@ -67,6 +67,7 @@ from 0. Full function reference: [ref-builtins-list.md](ref-builtins-list.md).
 | `n` copies of a value | — | [`fill`](ref-builtins-list.md#building-a-list) |
 | join two lists end to end | — | [`concat`](ref-builtins-list.md#building-a-list) |
 | repeat a step and keep every state | [`Iterate`](ref-transforms.md#iterate--t--t---t---listt), [`Unfold`](ref-transforms.md#unfold--t--t---bool--t---t---listt) | — |
+| read lists nested in lists, written as text | — | [`nestedflat`](ref-builtins-text.md#nested-lists-written-as-text) |
 
 ### Reading a list
 
@@ -106,6 +107,7 @@ from 0. Full function reference: [ref-builtins-list.md](ref-builtins-list.md).
 | every two neighbours | [`Pairs`](ref-transforms.md#pairs--listt---listt-t) | — |
 | every two elements, or every `k` | [`All Pairs`](ref-expansions.md#all-pairs--combinations-k--listt--mode--lambda---), [`Combinations`](ref-expansions.md#all-pairs--combinations-k--listt--mode--lambda---) | — |
 | every ordering, every subset | [`Permutations`](ref-expansions.md#permutations--listt---listlistt), [`Subsets`](ref-expansions.md#subsets--listt---listlistt) | — |
+| sort lists-nested-in-lists written as text | [`Sort Nested`](ref-expansions.md#sort-nested--listtext---listtext) | [`nestedcmp`](ref-builtins-text.md#nested-lists-written-as-text) |
 | rows to columns | [`Transpose`](ref-transforms-grid.md#transpose--gridt---gridt--listlistt---listlistt) | [`transpose`](ref-builtins-list.md#first-order-list-operations) |
 | pair two lists element by element | [`Zip`](ref-reductions.md#zip--channel-consumer---lista-b) | [`zip`](ref-builtins-list.md#first-order-list-operations) |
 | running totals, or any running state | [`Scan`](ref-transforms.md#scan--listt--seed--acc-t---acc---listacc) | — |
@@ -122,6 +124,7 @@ from 0. Full function reference: [ref-builtins-list.md](ref-builtins-list.md).
 | total each sub-list | [`Sum Each Group`](ref-reductions.md#sum-each-group--listlistint---listint) | — |
 | join text with a separator | [`Join`](ref-reductions.md#join--listtext---text) | [`textjoin`](ref-builtins-text.md#text) |
 | anything else, carrying a state | [`Fold`](ref-reductions.md#fold--listt--seed--acc-t---acc---acc), [`Reduce`](ref-reductions.md#reduce--listt--t-t---t---t) | — |
+| the state after a huge number of steps | [`Fast Forward`](ref-expansions.md#fast-forward--s--s---s--times-n---s) | — |
 
 ## Tuples
 
@@ -162,6 +165,7 @@ mississippi
 | from `(key, value)` pairs | [`Convert To Map`](ref-coercions.md#convert-to-map--listk-v---mapkv-k-keyable-or-a-list-of-keyables) | [`tomap`](ref-builtins-collections.md#building-a-map) |
 | an empty one, to fill in a `Fold` | — | [`emptymap`](ref-builtins-collections.md#building-a-map) |
 | a value per node of a tree | [`Accumulate Up`](ref-expansions.md#accumulate-up--graphk--k---int---mapkint) | — |
+| how many of each after N rounds of replacing every element | [`Evolve Counts`](ref-expansions.md#evolve-counts--listt--t---listt--times-n---mapt-int) | — |
 
 ### Reading a map
 

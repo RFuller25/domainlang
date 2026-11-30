@@ -62,7 +62,7 @@ it the site works, minus the buttons.
 | Page | Covers |
 |---|---|
 | [language.md](language.md) | How a program is put together: source format, keywords, statements and arguments, Channels, Parts, Shikigami, loops, globals, vows |
-| [expressions.md](expressions.md) | What goes inside a lambda: operators, conditionals, `consider`, `:=`, stage bindings, pipeline bodies. The 217 builtin functions are on pages linked from it |
+| [expressions.md](expressions.md) | What goes inside a lambda: operators, conditionals, `consider`, `:=`, stage bindings, pipeline bodies. The 219 builtin functions are on pages linked from it |
 | [primitives.md](primitives.md) | Every operation: what it takes, what it gives, its arguments and errors, with two runnable examples each — an index over one page per keyword |
 | [lists-and-maps.md](lists-and-maps.md) | Lists, maps and sets on one page: every job, the statement that does it to the whole value and the function that does it inside a lambda |
 | [data-model.md](data-model.md) | The types (Int, Float, Text, Bool, List, Tuple, Record, Map, Set, Grid, Sparse, Graph): how to get one, read one, and how each prints |
@@ -93,4 +93,4 @@ it the site works, minus the buttons.
 **Every example in these pages runs.** A block marked ```domain run carries
 the input it is given and the output it must print, and the test suite runs
 each one — interpreted and compiled — and compares the output. There are
-371 runnable examples.
+382 runnable examples.

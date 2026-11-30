@@ -9,9 +9,10 @@ you its *result*.
 
 | Kind | Expansions |
 |---|---|
-| ordering and combinatorics | [Sort / Quicksort](#sort--quicksort--listt---listt-t-ordered), [Sort By](#sort-by--listt--t---k---listt-k-ordered), [All Pairs / Combinations](#all-pairs--combinations-k--listt--mode--lambda---), [Sliding Reduce](#sliding-reduce--listint---listint), [Permutations](#permutations--listt---listlistt), [Subsets](#subsets--listt---listlistt) |
+| ordering and combinatorics | [Sort / Quicksort](#sort--quicksort--listt---listt-t-ordered), [Sort By](#sort-by--listt--t---k---listt-k-ordered), [All Pairs / Combinations](#all-pairs--combinations-k--listt--mode--lambda---), [Sliding Reduce](#sliding-reduce--listint---listint), [Sort Nested](#sort-nested--listtext---listtext), [Permutations](#permutations--listt---listlistt), [Subsets](#subsets--listt---listlistt) |
+| repeating a step | [Fast Forward](#fast-forward--s--s---s--times-n---s), [Evolve Counts](#evolve-counts--listt--t---listt--times-n---mapt-int) |
 | searching states | [Explore](#explore--s--s---lists---lists--int--mapsint--v-s-keyable-int-text-or-liststuplesrecords-of-them) |
-| grid searches | [BFS](#bfs--gridt--t---bool---gridint--graphk--start---mapkint), [Dijkstra](#dijkstra--gridint---gridint--graphk--start---mapkint), [Flood Fill](#flood-fill--gridt--t---bool---gridint), [Connected Components](#connected-components--gridt--t---bool---int--graphk---int), [Longest Path](#longest-path--graphk--start--goal---int--gridt--t---bool--start--goal---int) |
+| grid searches | [BFS](#bfs--gridt--t---bool---gridint--graphk--start---mapkint), [Dijkstra](#dijkstra--gridint---gridint--graphk--start---mapkint), [Flood Fill](#flood-fill--gridt--t---bool---gridint), [Connected Components](#connected-components--gridt--t---bool---int--graphk---int-or-sizes-or-groups), [Longest Path](#longest-path--graphk--start--goal---int--gridt--t---bool--start--goal---int) |
 | graphs | [Topological Sort](#topological-sort--graphk--mapk-listk--listk-k---listk-k-keyable), [Shortest Path](#shortest-path--graphk--start--goal---listk), [Root](#root--graphk---k), [Accumulate Up](#accumulate-up--graphk--k---int---mapkint), [Minimum Spanning Tree](#minimum-spanning-tree--graphk---graphk), [Strongly Connected Components](#strongly-connected-components--graphk---listlistk), [Minimum Cut](#minimum-cut--graphk---listlistk--int--listk-k), [Largest Clique](#largest-clique--graphk---listk), [Longest Path](#longest-path--graphk--start--goal---int--gridt--t---bool--start--goal---int) |
 | mathematics | [Solve Linear System](#solve-linear-system--listlistint---listint--listfloat), [Extrapolate](#extrapolate--listint---int), [Polygon Area](#polygon-area--listint-int--listlistint---float--int), [Compress Coordinates](#compress-coordinates--listint--listint-int--listlistint---same-shape) |
 | other languages | [Foreign Block](#foreign-block--t---text-or-a-declared-in---out) |
@@ -941,7 +942,7 @@ that is not in the graph is a runtime error naming it — unreachable and absent
 are different mistakes and get different messages. Weights must be
 non-negative, as for `Dijkstra`.
 
-### Connected Components — `Grid<T> × (T -> Bool) -> Int | Graph<K> -> Int`
+### Connected Components — `Grid<T> × (T -> Bool) -> Int | Graph<K> -> Int` (or sizes, or groups)
 
 ```domain
 Domain Expansion: Connected Components
@@ -1011,6 +1012,52 @@ e f
 ```
 ```output
 2
+```
+
+
+**The pieces, not just how many.** `Answer: Count` is the default. `Answer:
+Sizes` gives each piece's size, **largest first** — "multiply the three
+biggest circuits" is a `Take` away — and `Answer: Groups` gives the pieces
+themselves: a graph's nodes in insertion order, or a grid's cells as points in
+row-major order, each piece ordered by its first member. `Mode: 4`/`8` still
+picks a grid's connectivity.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Split Each by " "
+Channeled Energy: Convert To Graph
+Domain Expansion: Connected Components
+    Answer: Sizes
+Reveal: stdout
+```
+```input
+a b
+c d
+b e
+d f
+e g
+x y
+```
+```output
+[4, 3, 2]
+```
+
+```domain run
+Cursed Energy: stdin
+Channeled Energy: Convert To Grid
+Domain Expansion: Connected Components
+    Using: (c) -> c = "#"
+    Answer: Groups
+Reveal: stdout
+```
+```input
+##.
+..#
+..#
+```
+```output
+[[[0, 0], [0, 1]], [[1, 2], [2, 2]]]
 ```
 
 ### Root — `Graph<K> -> K`
@@ -1270,7 +1317,7 @@ Domain Expansion: Solve Linear System
     Mode: Smallest
 ```
 
-`Mode:` is `Integer` (the default), `Float` or `Smallest`.
+`Mode:` is `Integer` (the default), `Float`, `Smallest` or `Xor`.
 
 Solves simultaneous linear equations exactly, in rational arithmetic, so a
 large coefficient never loses a digit. Each inner list is one equation: one
@@ -1291,6 +1338,12 @@ coefficient per unknown, then the right-hand side. `[94, 22, 8400]` is
   equation whose numbers are all non-negative (an unknown with coefficient `a`
   in it is at most `rhs / a`). A free unknown no such equation limits is an
   error.
+- **`Xor`** — the system over GF(2): every number is taken mod 2 and adding is
+  exclusive or, so each unknown is 0 or 1. Of the solutions, the one with the
+  fewest ones; the empty list when there is none. It is "which buttons,
+  pressed once each, toggle exactly these lights", since pressing one twice
+  undoes it. More than 24 free unknowns is refused, as the search over them
+  would not finish.
 
 Two buttons, one prize. The second machine's solution is fractional, so it has
 no answer:
@@ -1336,6 +1389,29 @@ Reveal: stdout
 ```
 ```output
 [0, 3, 1]
+```
+
+`Mode: Xor` on the first machine of a lights puzzle: four lights, the target
+`.##.`, and six buttons, each a column — a 1 where it toggles that light:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Extract Integers
+Domain Expansion: Solve Linear System
+    Mode: Xor
+Cursed Technique: Apply
+    Using: (presses) -> sum(presses)
+Reveal: stdout
+```
+```input
+0 0 0 0 1 1 0
+0 1 0 0 0 1 1
+0 0 1 1 1 0 1
+1 1 0 1 0 0 0
+```
+```output
+2
 ```
 
 ### Extrapolate — `List<Int> -> Int`
@@ -1723,6 +1799,164 @@ Reveal: stdout
 ```
 ```output
 [[2, 0], [4, 0], [4, 4], [0, 2]]
+```
+
+### Fast Forward — `S × (S -> S) × Times: N -> S`
+
+```domain
+Domain Expansion: Fast Forward 1000000000
+    Using: (s) -> s
+```
+
+The state after applying `Using:` `N` times (the phrase number, or `Times:`),
+for an `N` too large to run. States are remembered, and the first one seen
+twice means the run is a loop from then on, so step `N` is worked out from
+where in that loop it falls instead of by getting there. `Key: (s) -> …` says
+what makes two states the same when the whole state is too much (or is not
+keyable). A run that does not repeat within a billion steps is an error;
+`Find Cycle` reports the loop itself.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Extract Integers
+Cursed Technique: Take Item 0
+Domain Expansion: Fast Forward 1000000000
+    Using: (s) -> mod(s * s + 1, 1000)
+Reveal: stdout
+```
+```input
+7
+```
+```output
+205
+```
+
+A state can be anything with a key — here a whole grid, tilted one row per
+step, where step 3 would also be the answer:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Domain Expansion: Fast Forward
+    Using: (rows) -> concat(drop(rows, 1), take(rows, 1))
+    Times: 1000000003
+Reveal: stdout
+```
+```input
+a
+b
+c
+d
+```
+```output
+[d, a, b, c]
+```
+
+### Evolve Counts — `List<T> × (T -> List<T>) × Times: N -> Map<T, Int>`
+
+```domain
+Domain Expansion: Evolve Counts 75
+    Using: (x) -> list(x)
+```
+
+Each step replaces every element by what `Using:` returns for it — one
+element, several, or none — and after `N` steps (the phrase number, or
+`Times:`) the answer is how many of each element there are. Identical
+elements always become the same things, so it keeps a count per distinct
+element rather than the elements, and asks `Using:` once per distinct
+element: a population that doubles every few steps stays a few thousand
+entries. Sum the values for the total. Elements must be keyable; a count that
+passes the largest `Int` is an error.
+
+Fish whose timers run down, each spawning a new fish at zero:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Extract Integers
+Domain Expansion: Evolve Counts
+    Using: (t) -> if t = 0 then list(6, 8) else list(t - 1)
+    Times: 256
+Cursed Technique: Apply
+    Using: (m) -> sum(values(m))
+Reveal: stdout
+```
+```input
+3,4,3,1,2
+```
+```output
+26984457539
+```
+
+Stones that split when their digits are even in number, after 25 blinks:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Extract Integers
+Domain Expansion: Evolve Counts 25
+    Using: (s) -> if s = 0 then list(1) else consider t as totext(s) in if mod(length(t), 2) = 0 then list(toint(slice(t, 0, length(t) / 2)), toint(slice(t, length(t) / 2, length(t)))) else list(s * 2024)
+Cursed Technique: Apply
+    Using: (m) -> sum(values(m))
+Reveal: stdout
+```
+```input
+125 17
+```
+```output
+55312
+```
+
+### Sort Nested — `List<Text> -> List<Text>`
+
+```domain
+Domain Expansion: Sort Nested
+```
+
+Lists nested to any depth cannot be a Domain type, but they can be text:
+`[1,[2,[3]],4]`. This sorts such texts by the packet ordering — two numbers by
+value; two lists element by element, the one that runs out first being
+smaller; a number against a list as if it were a one-element list. Stable, so
+equal values keep their order. A text that is not a nested list of integers
+is an error naming it. The builtins `nestedcmp` and `nestedflat`
+([text builtins](ref-builtins-text.md#nested-lists-written-as-text)) compare
+two directly and flatten one.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Domain Expansion: Sort Nested
+Reveal: stdout
+```
+```input
+[[1],4]
+[1,1,3,1,1]
+[]
+[[1],[2,3,4]]
+[3]
+```
+```output
+[[], [1,1,3,1,1], [[1],[2,3,4]], [[1],4], [3]]
+```
+
+The divider packets' positions after sorting, multiplied:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Apply
+    Using: (xs) -> concat(xs, list("[[2]]", "[[6]]"))
+Domain Expansion: Sort Nested
+Cursed Technique: Apply
+    Using: (xs) -> (indexof(xs, "[[2]]") + 1) * (indexof(xs, "[[6]]") + 1)
+Reveal: stdout
+```
+```input
+[1,1,3,1,1]
+[[1],4]
+[9]
+[[8,7,6]]
+```
+```output
+12
 ```
 
 ### Foreign Block — `T -> Text`, or a declared `In -> Out`

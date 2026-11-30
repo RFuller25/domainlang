@@ -50,8 +50,11 @@ they exist in both repos; always run them from DEV.
 ## The solve package (`solve/`)
 
 The solver expansions (Solve Linear System, Extrapolate, Polygon Area, Minimum
-Cut, Largest Clique, Longest Path, Compress Coordinates) and `mapranges` are
-written **once**, in `solve/`. The interpreter calls the exported wrappers in
+Cut, Largest Clique, Longest Path, Compress Coordinates, Sort Nested, and
+Connected Components' `Answer: Sizes`/`Groups`) and the builtins `mapranges`,
+`nestedflat` and `nestedcmp` are written **once**, in `solve/`. (Fast Forward
+and Evolve Counts call a user lambda, so they live in `prims/evolve.go` and
+`codegen/evolvegen.go` like the other lambda-driven primitives.) The interpreter calls the exported wrappers in
 `source.go`; the code generator splices the files themselves into compiled
 programs (`solve.Decls`, `codegen/solvegen.go`). So in the spliced files:
 standard library only, every top-level name prefixed `dm`, and any new file

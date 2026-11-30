@@ -459,7 +459,10 @@ var selectTopK = &Primitive{
 var sortPrim = &Primitive{
 	ID:      "Sort",
 	Keyword: "Domain Expansion",
-	Match:   func(op *ast.Operation) bool { return hasWord(op, "Sort") || hasWord(op, "Quicksort") },
+	Match: func(op *ast.Operation) bool {
+		// "Nested" is Sort Nested, a different ordering of a different shape.
+		return (hasWord(op, "Sort") || hasWord(op, "Quicksort")) && !hasWord(op, "Nested")
+	},
 	Build: func(op *ast.Operation, args ArgSet, in *ir.Type, pos token.Position) (*ir.Node, error) {
 		if in != nil && in.Equal(ir.List(ir.Float())) {
 			return buildFloatSort(op, pos), nil

@@ -137,7 +137,7 @@ func TestPolygon(t *testing.T) {
 // Each spliced file must still be a valid Go file once its declarations are
 // wrapped in a package clause and its imports.
 func TestDeclsParse(t *testing.T) {
-	for _, f := range []string{"linear.go", "extrapolate.go", "area.go", "graph.go", "ranges.go", "compress.go"} {
+	for _, f := range []string{"linear.go", "extrapolate.go", "area.go", "graph.go", "ranges.go", "compress.go", "nested.go"} {
 		src, imps := Decls(f)
 		var b strings.Builder
 		b.WriteString("package main\nimport (\n")
@@ -187,5 +187,91 @@ func TestCompress(t *testing.T) {
 	got = Compress([][]int64{{100, 7, 50}}, true)
 	if !slices.Equal(got[0], []int64{4, 0, 2}) {
 		t.Fatalf("gaps: got %v", got)
+	}
+}
+
+// AoC 2025 day 10's example, part one: the fewest presses are 2, 3 and 2.
+func TestLinearXor(t *testing.T) {
+	machine := func(lights string, buttons [][]int) [][]int64 {
+		rows := make([][]int64, len(lights))
+		for i := range lights {
+			rows[i] = make([]int64, len(buttons)+1)
+			if lights[i] == '#' {
+				rows[i][len(buttons)] = 1
+			}
+		}
+		for j, b := range buttons {
+			for _, i := range b {
+				rows[i][j] = 1
+			}
+		}
+		return rows
+	}
+	for _, c := range []struct {
+		lights  string
+		buttons [][]int
+		want    int64
+	}{
+		{".##.", [][]int{{3}, {1, 3}, {2}, {2, 3}, {0, 2}, {0, 1}}, 2},
+		{"...#.", [][]int{{0, 2, 3, 4}, {2, 3}, {0, 4}, {0, 1, 2}, {1, 2, 3, 4}}, 3},
+		{".###.#", [][]int{{0, 1, 2, 3, 4}, {0, 3, 4}, {0, 1, 2, 4, 5}, {1, 2}}, 2},
+	} {
+		sol, err := LinearXor(machine(c.lights, c.buttons))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var sum int64
+		for _, x := range sol {
+			sum += x
+		}
+		if sum != c.want {
+			t.Errorf("%s: got %v (%d presses), want %d", c.lights, sol, sum, c.want)
+		}
+	}
+	if sol, _ := LinearXor([][]int64{{1, 1, 1}, {1, 1, 0}}); len(sol) != 0 {
+		t.Errorf("inconsistent: got %v", sol)
+	}
+}
+
+// AoC 2022 day 13's example: pairs 1, 2, 4 and 6 are in order (sum 13), and
+// with the divider packets [[2]] and [[6]] sorted in, they land at 10 and 14.
+func TestNested(t *testing.T) {
+	packets := []string{"[1,1,3,1,1]", "[1,1,5,1,1]", "[[1],[2,3,4]]", "[[1],4]", "[9]", "[[8,7,6]]",
+		"[[4,4],4,4]", "[[4,4],4,4,4]", "[7,7,7,7]", "[7,7,7]", "[]", "[3]", "[[[]]]", "[[]]",
+		"[1,[2,[3,[4,[5,6,7]]]],8,9]", "[1,[2,[3,[4,[5,6,0]]]],8,9]"}
+	var sum int
+	for i := 0; i < len(packets); i += 2 {
+		c, err := NestedCmp(packets[i], packets[i+1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c < 0 {
+			sum += i/2 + 1
+		}
+	}
+	if sum != 13 {
+		t.Errorf("ordered pairs sum %d, want 13", sum)
+	}
+	sorted, err := NestedSort(append(packets, "[[2]]", "[[6]]"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := 1
+	for i, p := range sorted {
+		if p == "[[2]]" || p == "[[6]]" {
+			key *= i + 1
+		}
+	}
+	if key != 140 {
+		t.Errorf("decoder key %d, want 140", key)
+	}
+	flat, err := NestedFlat("[1,[2,[]],-3]")
+	if err != nil || len(flat) != 3 || flat[1] != [2]int64{2, 2} || flat[2] != [2]int64{1, -3} {
+		t.Errorf("flat: %v %v", flat, err)
+	}
+	for _, bad := range []string{"[1,2", "[1,,2]", "[1]x", "", "[a]"} {
+		if _, err := NestedFlat(bad); err == nil {
+			t.Errorf("%q parsed", bad)
+		}
 	}
 }

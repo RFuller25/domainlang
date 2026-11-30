@@ -8,7 +8,7 @@ can express only with a workaround, and what to do instead.
 
 | Limit | What it affects | What to do |
 |---|---|---|
-| [No recursive data](#no-recursive-data) | nested lists of unknown depth, trees | no general workaround |
+| [No recursive data](#no-recursive-data) | nested lists of unknown depth, trees | nested integer lists as text: `nestedcmp`, `nestedflat`, `Sort Nested`; otherwise none |
 | [No recursion](#no-recursion) | "solve the smaller problem first" | `Domain Expansion: Explore` |
 | [No functions as values](#no-functions-as-values) | `map`/`filter` inside an expression | a pipeline body |
 | [Updating a collection can copy it](#updating-a-collection-can-copy-it) | building a map, grid or list one write at a time | put the update in a `Fold`, `While` or `Repeat` |
@@ -23,10 +23,20 @@ represented at all: a list of lists of lists nested arbitrarily deep, a pair
 whose halves may themselves be pairs, an expression tree, anything shaped like
 JSON.
 
-This is the one limit with no general workaround. Puzzles built around such
-data (it is roughly one Advent of Code day a year) are out of reach unless the
-structure can be flattened while parsing — for example into a list of
-`(depth, value)` pairs.
+This is the one limit with no general workaround, but the commonest case —
+nested lists of integers written as text, `[1,[2,[3]],4]` — has three tools
+that read the text directly:
+
+| You want | Use |
+|---|---|
+| to compare two by the packet ordering | expr `nestedcmp(a, b)` |
+| to sort a list of them | `Domain Expansion: Sort Nested` |
+| each number with its depth | expr `nestedflat(s)` → `List<(depth, value)>` |
+
+A puzzle that rewrites the structure — reducing pairs that are nested too
+deep, say — can often be done on `nestedflat`'s `(depth, value)` list with a
+`Fold`. One that needs the tree itself (an expression to evaluate, a tree to
+walk) is still out of reach.
 
 ## No recursion
 
