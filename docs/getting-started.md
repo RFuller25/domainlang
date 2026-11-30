@@ -236,7 +236,7 @@ Four things worth noticing:
 - `if … then … else …` is an expression with lazy arms, so
   `if length(xs) = 0 then -1 else first(xs)` is safe. `and` and `or`
   short-circuit.
-- There are 208 builtins available inside lambdas — lists, math, text, bits,
+- There are 217 builtins available inside lambdas — lists, math, text, bits,
   points, grids, sparse planes. The full table is in
   [expressions.md](expressions.md).
 
@@ -382,6 +382,29 @@ Positions are 0-based `(row, col)`. `Find Cells` returns matching positions as
 `manhattan`, …) consume. Cell lambdas take a positional `(g, r, c)` form when
 the body needs to look around with `at`, `row`, or `col`.
 
+`Convert To Grid` takes the raw input as it is, one row per line, and the
+commonest question asked of a cell — how many of its neighbours hold some
+value — is `countneighbors8` (or `countneighbors4`). Here, the `@`s with fewer
+than four `@` neighbours:
+
+```domain run
+Cursed Energy: stdin
+Channeled Energy: Convert To Grid
+Cursed Technique: Map Cells
+    Using: (g, r, c) -> at(g, r, c) = "@" and countneighbors8(g, r, c, "@") < 4
+Maximum Technique: Count Cells
+    Using: (b) -> b
+Reveal: stdout
+```
+```input
+@@@
+@@@
+.@.
+```
+```output
+3
+```
+
 Graph searches over grids are one-liners, and each is a request the optimizer
 may answer differently:
 
@@ -392,6 +415,10 @@ Domain Expansion: Dijkstra from 0 0     # weighted: cells are entry costs
 Domain Expansion: Flood Fill from 0 0   # 0/1 mask of the connected region
 Domain Expansion: Connected Components
     Using: (c) -> c = "#"               # count the 4-connected groups
+Domain Expansion: Longest Path          # the longest walk that never revisits a cell
+    Using: (c) -> c = "."
+    Start: (g) -> point(0, 1)
+    Goal: (g) -> point(rows(g) - 1, cols(g) - 2)
 ```
 
 ### The infinite plane
@@ -428,6 +455,42 @@ the default and there are no bounds errors ever; only written cells are
 stored, and `minrow`/`maxrow`/… track them exactly; and `Convert To Grid`
 **densifies** the bounding box into a dense grid, which is how you print the
 picture.
+
+### Puzzle math and the hard searches
+
+Some days are a known piece of mathematics in disguise, and each has an
+expansion that does it exactly:
+
+| The puzzle wants | Expansion |
+|---|---|
+| simultaneous equations (two buttons, one prize), or the fewest presses that reach some counters | `Solve Linear System` (`Mode: Smallest` for the fewest) |
+| the next term of a sequence, or the value at step 26501365 of one that grows quadratically | `Extrapolate` (`Index:` for any step) |
+| the area a loop of corners encloses, or the tiles inside it | `Polygon Area` (`Mode: Interior`, `Mode: Cells`) |
+| the three wires whose cutting splits the network | `Minimum Cut` |
+| the biggest group of computers all linked to each other | `Largest Clique` |
+| the longest hike that never steps on the same tile twice | `Longest Path` |
+| a grid with coordinates in the billions | `Compress Coordinates` |
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Extract Integers
+Cursed Technique: Map Each
+    Domain Expansion: Extrapolate
+Reveal: stdout
+```
+```input
+0 3 6 9 12 15
+1 3 6 10 15 21
+```
+```output
+[18, 28]
+```
+
+They are all in the [expansions reference](ref-expansions.md), and the
+builtins that go with them — `mapranges` for ranges sent through rule blocks,
+`sqdist` and `taxicab` for distances in three or more dimensions, `md5` — are
+in the [expression reference](expressions.md).
 
 ## 9. Structure
 
@@ -584,6 +647,8 @@ Start with whichever matches how you like to learn.
 - [primitives.md](primitives.md) and [expressions.md](expressions.md) — the
   complete vocabulary, both layers.
 - [language.md](language.md) — the precise rules for how source is structured.
+- [lists-and-maps.md](lists-and-maps.md) — every job on a list, map or set,
+  with the statement and the function that do it.
 - [aoc-toolbox.md](aoc-toolbox.md) — "how do I do the thing my AoC helper
   library does?", mapped item by item.
 

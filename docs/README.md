@@ -62,11 +62,12 @@ it the site works, minus the buttons.
 | Page | Covers |
 |---|---|
 | [language.md](language.md) | How a program is put together: source format, keywords, statements and arguments, Channels, Parts, Shikigami, loops, globals, vows |
-| [expressions.md](expressions.md) | What goes inside a lambda: operators, conditionals, `consider`, `:=`, stage bindings, pipeline bodies. The 208 builtin functions are on pages linked from it |
+| [expressions.md](expressions.md) | What goes inside a lambda: operators, conditionals, `consider`, `:=`, stage bindings, pipeline bodies. The 217 builtin functions are on pages linked from it |
 | [primitives.md](primitives.md) | Every operation: what it takes, what it gives, its arguments and errors, with two runnable examples each — an index over one page per keyword |
+| [lists-and-maps.md](lists-and-maps.md) | Lists, maps and sets on one page: every job, the statement that does it to the whole value and the function that does it inside a lambda |
 | [data-model.md](data-model.md) | The types (Int, Float, Text, Bool, List, Tuple, Record, Map, Set, Grid, Sparse, Graph): how to get one, read one, and how each prints |
 | [match-pattern.md](match-pattern.md) | `Match Pattern`, the template language for parsing lines of input |
-| [aoc-toolbox.md](aoc-toolbox.md) | "How do I do the thing my AoC helper library does?" — parsing, grids, searches, maths, ranges, combinatorics, item by item |
+| [aoc-toolbox.md](aoc-toolbox.md) | "How do I do the thing my AoC helper library does?" — parsing, grids, searches, graph algorithms, maths and solvers, ranges, combinatorics, item by item |
 | [aoc-gaps.md](aoc-gaps.md) | Known limits: what Domain cannot express, and what to do instead |
 | [scopes.md](scopes.md) | `Innate Domain`: declaring what kind of program this is, and the two kinds there are |
 | [game-dev.md](game-dev.md) | Writing a terminal game, built up a step at a time. Its building blocks are in [ref-game-parts.md](ref-game-parts.md) |
@@ -92,4 +93,4 @@ it the site works, minus the buttons.
 **Every example in these pages runs.** A block marked ```domain run carries
 the input it is given and the output it must print, and the test suite runs
 each one — interpreted and compiled — and compares the output. There are
-346 runnable examples.
+371 runnable examples.

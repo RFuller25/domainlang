@@ -347,6 +347,16 @@ func (l *lexer) lexOperator() error {
 		l.emit(token.ASSIGN, ":=", start)
 		return nil
 	}
+	// Operators from other languages that Domain spells differently. Each is
+	// an error either way — `==` would otherwise lex as two EQs and fail in the
+	// parser with nothing to say about why — so naming the spelling here costs
+	// nothing that worked.
+	if hint, ok := otherLanguageOps[two]; ok {
+		return l.errf("%q is not an operator in Domain; %s", two, hint)
+	}
+	if c == '!' {
+		return l.errf(`"!" is not an operator in Domain; "not" is written ikke: ikke a = b`)
+	}
 
 	var k token.Kind
 	switch c {
@@ -403,6 +413,16 @@ func (l *lexer) lexOperator() error {
 	l.advance()
 	l.emit(k, string(c), start)
 	return nil
+}
+
+// otherLanguageOps are two-character operators from other languages, with the
+// Domain spelling to use instead.
+var otherLanguageOps = map[string]string{
+	"==": `equality is a single "=": a = b`,
+	"!=": `"not equal" is written ikke a = b`,
+	"<>": `"not equal" is written ikke a = b`,
+	"&&": `write "and": a and b`,
+	"||": `write "or": a or b`,
 }
 
 func isLetter(c byte) bool {

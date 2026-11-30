@@ -1,4 +1,4 @@
-# Record, point and sparse builtins
+# Record, grid, point and sparse builtins
 
 Part of the [expression layer reference](expressions.md).
 
@@ -100,6 +100,76 @@ rules, and `domain fmt` gives each back as it was written.
 Both compile to a plain Go struct literal, and `with` to a struct assignment,
 so a named accumulator costs nothing a tuple did not:
 
+### Grids
+
+A `Grid<T>` is a rectangle of cells addressed `(row, col)` from `(0, 0)`.
+These read it from inside a lambda — most often the positional `(g, r, c)`
+form of `Map Cells`, which hands the lambda the grid and a position. The
+pipeline operations on whole grids are on
+[ref-transforms-grid.md](ref-transforms-grid.md).
+
+```domain run
+Cursed Energy: stdin
+Channeled Energy: Convert To Grid
+Cursed Technique: Apply
+    Using: (g) -> tuple(rows(g), cols(g), at(g, 1, 2), inbounds(g, 5, 0), textjoin(col(g, 0), ""))
+Reveal: stdout
+```
+```input
+abc
+def
+```
+```output
+[2, 3, f, false, ad]
+```
+
+`countneighbors8` is the usual grid-automaton question in one call. Inside a
+positional `Map Cells`, "a `@` with fewer than four `@` neighbours":
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Channeled Energy: Convert To Grid
+Cursed Technique: Map Cells
+    Using: (g, r, c) -> at(g, r, c) = "@" and countneighbors8(g, r, c, "@") < 4
+Maximum Technique: Count Cells
+    Using: (b) -> b
+Reveal: stdout
+```
+```input
+@@@
+@@@
+.@.
+```
+```output
+3
+```
+
+#### Reading a grid
+
+| Builtin | Type | Behavior |
+|---|---|---|
+| `at(g, r, c)` | `Grid<T> \| Sparse<T> × Int × Int -> T` | 0-based `(row, col)` cell. Dense: **error** out of bounds. Sparse: total — unset cells read the default. |
+| `inbounds(g, r, c)` | `Grid<T> × Int × Int -> Bool` | Whether `(r, c)` is a legal cell. Pairs with `at` under short-circuit `and`. |
+| `rows(g)` / `cols(g)` | `Grid<T> -> Int` | The grid's dimensions. |
+| `row(g, r)` | `Grid<T> × Int -> List<T>` | Row `r` as a list. **Error** out of range. |
+| `col(g, c)` | `Grid<T> × Int -> List<T>` | Column `c` as a list. **Error** out of range. |
+
+#### The neighbours of a cell
+
+| Builtin | Type | Behavior |
+|---|---|---|
+| `neighbors4(g, r, c)` | `Grid<T> × Int × Int -> List<(Int, Int)>` | In-bounds orthogonal neighbor coordinates of `(r, c)`. |
+| `neighbors8(g, r, c)` | `Grid<T> × Int × Int -> List<(Int, Int)>` | In-bounds neighbors including diagonals. |
+| `neighborvals4(g, r, c)` / `neighborvals8(g, r, c)` | `Grid<T> \| Sparse<T> × Int × Int -> List<T>` | The **values** of the neighbours, in the same order as `neighbors4`/`neighbors8`. On a `Grid` only in-bounds ones; on a `Sparse` plane all four or eight, an unset cell reading the default. |
+| `countneighbors4(g, r, c, v)` / `countneighbors8(g, r, c, v)` | `Grid<T> \| Sparse<T> × Int × Int × T -> Int` | How many of those neighbours equal `v`. `T` is `Int`, `Text` or `Bool`. On a `Sparse` plane an unset neighbour counts when `v` is the default. |
+
+#### Changing a grid
+
+| Builtin | Type | Behavior |
+|---|---|---|
+| `setat(g, r, c, v)` | `Grid<T> × Int × Int × T -> Grid<T>` | A copy with cell `(r, c)` replaced. **Error** out of bounds — a dense grid is finite, so unlike `put` there is no cell to write. In a `Fold`, `While` or `Repeat` the copy is usually avoided; see [building and updating a collection](ref-builtins-collections.md#building-and-updating-a-collection). |
+
 ### Points and grid geometry
 
 Points are `(Int, Int)` tuples, and the builtins read and combine them:
@@ -142,21 +212,39 @@ Reveal: stdout
 A **point** is an `(Int, Int)` tuple of `(row, col)` — the same coordinate
 system grids use, and exactly what `Find Cells` and these builtins produce.
 
+
+#### Making and reading points
+
 | Builtin | Type | Behavior |
 |---|---|---|
 | `point(r, c)` | `Int × Int -> (Int, Int)` | Construct a point. |
 | `prow(p)` / `pcol(p)` | `(Int, Int) -> Int` | The row / column component. |
+
+#### Moving a point
+
+| Builtin | Type | Behavior |
+|---|---|---|
 | `padd(p, q)` | `(Int, Int) × (Int, Int) -> (Int, Int)` | Component-wise sum (move by a direction vector). |
-| `manhattan(p, q)` | `(Int, Int) × (Int, Int) -> Int` | `abs(Δrow) + abs(Δcol)`. |
-| `rotl(p)` / `rotr(p)` | `(Int, Int) -> (Int, Int)` | Rotate a direction vector 90° left/right in grid coordinates: `rotr((-1, 0))` (up) is `(0, 1)` (right). |
 | `psub(p, q)` | `(Int, Int) × (Int, Int) -> (Int, Int)` | Component-wise difference. |
 | `pscale(p, n)` | `(Int, Int) × Int -> (Int, Int)` | Step `n` times along a direction. `padd` alone can only step by one. |
-| `chebyshev(p, q)` | `(Int, Int) × (Int, Int) -> Int` | `max(\|Δrow\|, \|Δcol\|)` — 8-connectivity distance. |
+| `rotl(p)` / `rotr(p)` | `(Int, Int) -> (Int, Int)` | Rotate a direction vector 90° left/right in grid coordinates: `rotr((-1, 0))` (up) is `(0, 1)` (right). |
 | `dirs4()` | `-> List<(Int, Int)>` | The four orthogonal unit vectors: up, down, left, right. |
 | `dirs8()` | `-> List<(Int, Int)>` | All eight, diagonals included. |
+
+#### Distances
+
+| Builtin | Type | Behavior |
+|---|---|---|
+| `manhattan(p, q)` | `(Int, Int) × (Int, Int) -> Int` | `abs(Δrow) + abs(Δcol)`. |
+| `chebyshev(p, q)` | `(Int, Int) × (Int, Int) -> Int` | `max(\|Δrow\|, \|Δcol\|)` — 8-connectivity distance. |
+| `sqdist(a, b)` | `List<Int> × List<Int> -> Int`, or two tuples of Ints of one size | The squared Euclidean distance `Σ (aᵢ - bᵢ)²` in any number of dimensions — exact, and orders pairs exactly as the true distance does. 3-D points straight from `Extract Integers` work. |
+| `taxicab(a, b)` | the same | Manhattan distance `Σ \|aᵢ - bᵢ\|` in any number of dimensions; `manhattan` is its 2-D, point-only form. |
+
+#### Points near a point
+
+| Builtin | Type | Behavior |
+|---|---|---|
 | `around4(p)` / `around8(p)` | `(Int, Int) -> List<(Int, Int)>` | Neighbours of a **point**, with no grid and no bounds check. `neighbors4`/`neighbors8` require a dense `Grid`, so these are what a `Sparse<T>` automaton needs. |
-| `neighbors4(g, r, c)` | `Grid<T> × Int × Int -> List<(Int, Int)>` | In-bounds orthogonal neighbor coordinates of `(r, c)`. |
-| `neighbors8(g, r, c)` | `Grid<T> × Int × Int -> List<(Int, Int)>` | In-bounds neighbors including diagonals. |
 | `nearby4(ps, center, radius)` / `nearby8(ps, center, radius)` | `List<(Int, Int)> × (Int, Int) × Int -> List<Int>` | The **indices** into `ps` of every point within `radius` of `center` — `manhattan`/`chebyshev`, asked of a whole list at once, in one call instead of a loop that checks each entity by hand. Ascending index order; a negative radius or an empty list gives the empty list. Indices rather than points, because they are the join key back into whatever parallel list of entities `ps` was built from — `set(entities, i, …)` writes the hit back. |
 
 `nearby8` is the shape a tower-defence-style range check wants: which of a
@@ -221,6 +309,7 @@ Reveal: stdout
 | `cells(g)` | `Sparse<T> -> Int` | The number of set cells. |
 | `minrow(g)` / `maxrow(g)` | `Sparse<T> -> Int` | Bounds over set cells. **Error** on an empty sparse grid. |
 | `mincol(g)` / `maxcol(g)` | `Sparse<T> -> Int` | Column bounds, same rules. |
+| `cellpoints(g)` | `Sparse<T> -> List<(Int, Int)>` | The set cells' coordinates in sorted row-major order. `cells` counts them; this is what walks them. |
 
 Builtins compose freely with each other and with operators:
 

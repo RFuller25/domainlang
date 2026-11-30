@@ -172,12 +172,12 @@ var coveredSections = map[string][]string{
 		"Lambdas", "Pipeline bodies", "Conditional expressions",
 		"Local bindings", "Updating a local", "Stage bindings",
 	},
-	"ref-builtins-list.md":        {"Lists, maps, grids", "First-order list operations"},
-	"ref-builtins-collections.md": {"Maps and Sets", "Building and updating a collection"},
+	"ref-builtins-list.md":        {"Lists", "First-order list operations", "Tuples", "Ranges"},
+	"ref-builtins-collections.md": {"Maps", "Sets", "Graphs", "Building and updating a collection"},
 	"ref-builtins-math.md":        {"Math / number theory", "Floats"},
 	"ref-builtins-text.md":        {"Text"},
 	"ref-builtins-bits.md":        {"Bit operations", "Logic", "Number theory"},
-	"ref-builtins-records.md":     {"Records", "Points and grid geometry", "Sparse grids"},
+	"ref-builtins-records.md":     {"Records", "Grids", "Points and grid geometry", "Sparse grids"},
 	// The Game Dev scope's Part roles. By name rather than by heading for the
 	// same reason as the two pages above: the page's level-2 sections are the
 	// features, and "Shape" is a pair of whole-program rules that a runnable

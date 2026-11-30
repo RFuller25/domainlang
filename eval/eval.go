@@ -671,6 +671,18 @@ func evalCall(x *ast.CallExpr, env Env, types typecheck.Env) (ir.Value, error) {
 			}
 		}
 		return acc, nil
+	case "countof":
+		xs, err := ir.AsList(args[0])
+		if err != nil {
+			return fail("countof: %v", err)
+		}
+		var n int64
+		for _, e := range xs {
+			if ir.DeepEqual(e, args[1]) {
+				n++
+			}
+		}
+		return n, nil
 	case "contains":
 		if s, ok := args[0].(string); ok {
 			sub, ok := args[1].(string)

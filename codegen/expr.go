@@ -568,6 +568,15 @@ func (g *gen) compileCall(x *ast.CallExpr, env exprEnv) (string, *ir.Type) {
 		}
 		g.helper("dmContains", declContains)
 		return "dmContains(" + args[0] + ", " + args[1] + ")", ir.Bool()
+	case "countof":
+		must(listElem(0))
+		if elem := types[0].Elem; lKeyed(elem) {
+			kf := g.keyFn(elem)
+			g.helper("dmLCountOf", declLCountOf)
+			return "dmLCountOf(" + args[0] + ", " + args[1] + ", " + kf + ")", ir.Int()
+		}
+		g.helper("dmCountOf", declCountOf)
+		return "dmCountOf(" + args[0] + ", " + args[1] + ")", ir.Int()
 	case "get":
 		if types[0] == nil || types[0].Kind != ir.KMap {
 			panic(failf("get needs a Map argument, got %s", types[0]))

@@ -266,7 +266,7 @@ func adviseConversion(got, want string) string {
 		return "grids and lists are different shapes; `Cursed Technique: Find Cells` or `Map Cells` extract values from a Grid"
 	}
 	if got == "Text" && strings.HasPrefix(want, "Grid") {
-		return "insert `Cursed Technique: Split Text by \"\\n\"` then `Channeled Energy: Convert To Grid` to build a Grid from raw text"
+		return "insert `Channeled Energy: Convert To Grid` to build a Grid from raw text, one row per line"
 	}
 	return ""
 }

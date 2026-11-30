@@ -354,8 +354,8 @@
   {
     "id": "Convert To Grid",
     "keyword": "Channeled Energy",
-    "signature": "List\u003cList\u003cT\u003e\u003e | List\u003cText\u003e | Sparse\u003cT\u003e → Grid\u003cT\u003e",
-    "summary": "Materializes a dense Grid from rows, characters, or a sparse plane.",
+    "signature": "Text | List\u003cList\u003cT\u003e\u003e | List\u003cText\u003e | Sparse\u003cT\u003e → Grid\u003cT\u003e",
+    "summary": "Materializes a dense Grid from raw text, rows, characters, or a sparse plane.",
     "anchor": "convert-to-grid",
     "page": "ref-coercions.md"
   },
@@ -656,6 +656,14 @@
     "page": "ref-expansions.md"
   },
   {
+    "id": "Compress Coordinates",
+    "keyword": "Domain Expansion",
+    "signature": "List\u003cInt\u003e | List\u003c(Int, Int)\u003e | List\u003cList\u003cInt\u003e\u003e → same shape",
+    "summary": "Replaces each coordinate by its rank among that axis's distinct values; Mode: Gaps doubles the ranks.",
+    "anchor": "compress-coordinates",
+    "page": "ref-expansions.md"
+  },
+  {
     "id": "Connected Components",
     "keyword": "Domain Expansion",
     "signature": "Grid\u003cT\u003e × (T → Bool) → Int | Graph\u003cK\u003e → Int",
@@ -680,6 +688,14 @@
     "page": "ref-expansions.md"
   },
   {
+    "id": "Extrapolate",
+    "keyword": "Domain Expansion",
+    "signature": "List\u003cInt\u003e → Int",
+    "summary": "The next (or previous, or Index:) term of a sequence, exactly, by finite differences.",
+    "anchor": "extrapolate",
+    "page": "ref-expansions.md"
+  },
+  {
     "id": "Flood Fill",
     "keyword": "Domain Expansion",
     "signature": "Grid\u003cT\u003e × (T → Bool) → Grid\u003cInt\u003e",
@@ -696,11 +712,35 @@
     "page": "ref-expansions.md"
   },
   {
+    "id": "Largest Clique",
+    "keyword": "Domain Expansion",
+    "signature": "Graph\u003cK\u003e → List\u003cK\u003e",
+    "summary": "The largest set of nodes all joined to one another, arcs read as undirected.",
+    "anchor": "largest-clique",
+    "page": "ref-expansions.md"
+  },
+  {
     "id": "Load",
     "keyword": "Domain Expansion",
     "signature": "W → T",
     "summary": "Reads persisted state back in, synchronously; Default: covers a missing save and every replayed run unless its script says otherwise (Game Dev).",
     "anchor": "load",
+    "page": "ref-expansions.md"
+  },
+  {
+    "id": "Longest Path",
+    "keyword": "Domain Expansion",
+    "signature": "Graph\u003cK\u003e × Start: × Goal: → Int",
+    "summary": "The heaviest path from Start to Goal that repeats no node (-1 when unreachable); corridors are contracted first.",
+    "anchor": "longest-path",
+    "page": "ref-expansions.md"
+  },
+  {
+    "id": "Minimum Cut",
+    "keyword": "Domain Expansion",
+    "signature": "Graph\u003cK\u003e → List\u003cList\u003cK\u003e\u003e | Int | List\u003c(K, K)\u003e",
+    "summary": "The cheapest set of edges splitting the graph in two; Mode picks the two Sides, the cut's Size or its Edges.",
+    "anchor": "minimum-cut",
     "page": "ref-expansions.md"
   },
   {
@@ -717,6 +757,14 @@
     "signature": "List\u003cT\u003e → List\u003cList\u003cT\u003e\u003e",
     "summary": "Every ordering of the list (bounded: more than 9 elements errors).",
     "anchor": "permutations",
+    "page": "ref-expansions.md"
+  },
+  {
+    "id": "Polygon Area",
+    "keyword": "Domain Expansion",
+    "signature": "List\u003c(Int, Int)\u003e | List\u003cList\u003cInt\u003e\u003e → Float | Int",
+    "summary": "Area of the polygon through the corners (shoelace), or with Mode the lattice points Interior or Cells (Pick).",
+    "anchor": "polygon-area",
     "page": "ref-expansions.md"
   },
   {
@@ -757,6 +805,14 @@
     "signature": "List\u003cInt\u003e → List\u003cInt\u003e",
     "summary": "Every window's Sum/Max/Min/Product in one streaming pass; the named form of the Window fusion.",
     "anchor": "sliding-reduce",
+    "page": "ref-expansions.md"
+  },
+  {
+    "id": "Solve Linear System",
+    "keyword": "Domain Expansion",
+    "signature": "List\u003cList\u003cInt\u003e\u003e → List\u003cInt\u003e | List\u003cFloat\u003e",
+    "summary": "Solves equations given as coefficients then right-hand side, exactly; Mode picks Integer, Float or Smallest.",
+    "anchor": "solve-linear-system",
     "page": "ref-expansions.md"
   },
   {

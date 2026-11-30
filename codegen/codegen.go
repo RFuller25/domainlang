@@ -750,6 +750,20 @@ func (g *gen) emitNode(n *ir.Node, in string) string {
 		return g.emitMergeRanges(n, in)
 	case "Permutations":
 		return g.emitPermutations(n, in)
+	case "Solve Linear System":
+		return g.emitSolveLinearSystem(n, in)
+	case "Extrapolate":
+		return g.emitExtrapolate(n, in)
+	case "Polygon Area":
+		return g.emitPolygonArea(n, in)
+	case "Minimum Cut":
+		return g.emitMinimumCut(n, in)
+	case "Largest Clique":
+		return g.emitLargestClique(n, in)
+	case "Longest Path":
+		return g.emitLongestPath(n, in)
+	case "Compress Coordinates":
+		return g.emitCompressCoordinates(n, in)
 	case "Subsets":
 		return g.emitSubsets(n, in)
 	case "BFS":

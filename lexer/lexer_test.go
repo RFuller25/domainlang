@@ -620,3 +620,25 @@ func TestLexBracePositions(t *testing.T) {
 		}
 	}
 }
+
+// Operators other languages spell differently are refused with the Domain
+// spelling, rather than lexing `==` as two EQs for the parser to puzzle over.
+func TestOtherLanguageOperators(t *testing.T) {
+	for src, want := range map[string]string{
+		"Using: (a) -> a == 1\n": `"==" is not an operator in Domain; equality is a single "="`,
+		"Using: (a) -> a != 1\n": `ikke a = b`,
+		"Using: (a) -> a && a\n": `write "and"`,
+		"Using: (a) -> a || a\n": `write "or"`,
+		"Using: (a) -> !a\n":     `"not" is written ikke`,
+		"Using: (a) -> a <> 1\n": `ikke a = b`,
+	} {
+		_, err := Lex(src)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("Lex(%q) = %v, want an error containing %q", src, err, want)
+		}
+	}
+	// Inside a string they are only text.
+	if _, err := Lex(`Using: (a) -> a = "==!=&&"` + "\n"); err != nil {
+		t.Errorf("operators inside a string: %v", err)
+	}
+}

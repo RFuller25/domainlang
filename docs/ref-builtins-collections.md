@@ -1,8 +1,23 @@
-# Map and Set builtins
+# Map, Set and Graph builtins
 
-Part of the [expression layer reference](expressions.md).
+Part of the [expression layer reference](expressions.md). These are the
+functions on a `Map`, a `Set` or a `Graph` you can call **inside a lambda**.
+The pipeline statements that build and reshape them (`Count By`, `Group By`,
+`Map Values`, `Filter Entries`, `Convert To Map`, …) are on other pages; for
+every job on a list, map or set side by side — statement and function — see
+[lists-and-maps.md](lists-and-maps.md).
 
-### Maps and Sets
+On this page: [maps](#maps) — building, reading, changing ·
+[sets](#sets) — building, reading, changing, combining · [graphs](#graphs) ·
+[how updates cost](#building-and-updating-a-collection).
+
+### Maps
+
+A `Map<K,V>` binds keys to values. Keys are
+[keyable](data-model.md#three-properties-types-differ-in) — `Int`, `Text`, or
+tuples, records and lists of them — and a map remembers the order keys were
+first inserted, which is the order `keys`, `values`, `entries` and printing
+use.
 
 The total lookups, which is what a frequency map needs — `get` errors on a
 missing key and `getor` does not:
@@ -48,15 +63,123 @@ produce a `Map`, so reading one back has to be as ordinary as building it.
 `get` **errors** on a missing key; `haskey` and `getor` are the two ways to ask
 without one, and a frequency map is normally queried through `getor`.
 
+#### Building a map
+
 | Builtin | Type | Behavior |
 |---|---|---|
-| `haskey(m, k)` | `Map<K,V> × K -> Bool` | Whether the key is present. The guard `get` never had. |
+| `emptymap(k, v)` | `K × V -> Map<K,V>` (K keyable, a List of keyables included) | The empty map; both arguments are type witnesses. |
+| `tomap(ps)` | `List<(K,V)> -> Map<K,V>` (K keyable, a List of keyables included) | Builds from key/value pairs; last write wins. |
+
+Most maps are built by a statement rather than a function: `Count By` (a
+frequency table), `Group By` (lists under each key) or `Convert To Map` (from
+pairs). To build one a write at a time, fold over the input with `insert` — see
+[below](#building-and-updating-a-collection).
+
+#### Reading a map
+
+| Builtin | Type | Behavior |
+|---|---|---|
+| `get(m, k)` | `Map<K,V> × K -> V` | Lookup. **Error** if the key is absent — use `getor` or `haskey` when it may be. |
 | `getor(m, k, d)` | `Map<K,V> × K × V -> V` | Total lookup: the value, or `d` when absent. |
+| `haskey(m, k)` | `Map<K,V> × K -> Bool` | Whether the key is present. The guard `get` never had. |
+| `size(m)` | `Map<K,V> \| Set<T> \| Graph<K> -> Int` | Entry count (a `Graph`'s node count) — `Count`, without leaving the lambda. |
 | `keys(m)` | `Map<K,V> -> List<K>` | Keys in insertion order. |
 | `values(m)` | `Map<K,V> -> List<V>` | Values in the same order. |
+| `entries(m)` | `Map<K,V> -> List<(K,V)>` | Pairs in insertion order — the inverse of `tomap`. |
 | `pluck(m, ks)` | `Map<K,V> × List<K> -> List<V>` | The values under the keys you name, in the order you name them. **Error** on a key the map does not have, like `get` — a silently skipped entry would make a `sum` over the result quietly wrong. |
-| `size(m)` | `Map<K,V> \| Set<T> \| Graph<K> -> Int` | Entry count (a `Graph`'s node count) — `Count`, without leaving the lambda. |
+
+A `Map` also goes straight into the list statements (`Map Each`, `Filter`,
+`Sort By`, `Max By`, …), which read it as its entries: `(key, value)` tuples.
+
+#### Changing a map
+
+| Builtin | Type | Behavior |
+|---|---|---|
+| `insert(m, k, v)` | `Map<K,V> × K × V -> Map<K,V>` | A copy with `k` bound to `v`. |
+| `del(m, k)` | `Map<K,V> × K -> Map<K,V>` | A copy without `k`. Absent is not an error. |
+
+### Sets
+
+A `Set<T>` holds each keyable value once, remembering first-insertion order.
+The commonest is a seen-set carried through a `Fold`:
+
+The same shape over a `Set`, with `insert`'s two-argument form:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by ","
+Maximum Technique: Fold
+    Seed: (xs) -> emptyset("")
+    Using: (acc, w) -> insert(acc, w)
+Maximum Technique: Count
+Reveal: stdout
+```
+```input
+a,b,a,c
+```
+```output
+3
+```
+
+So a fold can carry real state:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Extract Integers
+Cursed Technique: Chunk 2
+Maximum Technique: Fold
+    Seed: (xs) -> emptyset(list(0))
+    Using: (seen, c) -> insert(seen, sort(c))
+Cursed Technique: Apply
+    Using: (seen) -> tuple(size(seen), contains(seen, list(1, 2)), contains(seen, list(2, 1)))
+Reveal: stdout
+```
+```input
+2 1 1 2 3 4 4 3
+```
+```output
+[2, true, false]
+```
+
+A `List` of keyables may be a Set element, so a seen-set of whole states
+works: here each chunk is sorted and inserted, so the chunks `2 1` and `1 2` land on
+one element and `[2, 1]` is never a member.
+
+#### Building a set
+
+| Builtin | Type | Behavior |
+|---|---|---|
+| `emptyset(v)` | `T -> Set<T>` (T keyable, a List of keyables included) | The empty set. `v` is a **type witness**, never stored: an absence cannot say what it is an absence of, which is the same reason `sparse(d)` takes a default. |
+| `toset(xs)` | `List<T> -> Set<T>` (T keyable, a List of keyables included) | Deduplicates, keeping first-seen order — `Convert To Set` inside a lambda. |
+
+The statement `Convert To Set` does what `toset` does to the whole pipeline
+value.
+
+#### Reading a set
+
+| Builtin | Type | Behavior |
+|---|---|---|
+| `contains(s, v)` | `Set<T> × T -> Bool` | Membership. The same builtin answers for a List (by value) and a Graph (node membership). |
+| `size(s)` | `Set<T> -> Int` | Element count. |
 | `tolist(s)` | `Set<T> -> List<T>` | Elements in insertion order. Without it a `Set` is a dead end: `Map Each` has no Set case. |
+
+#### Changing a set
+
+| Builtin | Type | Behavior |
+|---|---|---|
+| `insert(s, v)` | `Set<T> × T -> Set<T>` | A copy with `v` added. |
+| `del(s, v)` | `Set<T> × T -> Set<T>` | A copy without `v`. Absent is not an error. |
+
+#### Combining sets
+
+| Builtin | Type | Behavior |
+|---|---|---|
+| `union(a, b)` | `Set<T> × Set<T> -> Set<T>` | All of `a`, then `b`'s new elements. |
+| `intersect(a, b)` | `Set<T> × Set<T> -> Set<T>` | Elements in both, in `a`'s order. |
+| `difference(a, b)` | `Set<T> × Set<T> -> Set<T>` | Elements of `a` not in `b`. |
+
+The statements `Intersect`, `Union` and `Difference` do the same across a whole
+list of lists.
 
 ### Graphs
 
@@ -317,75 +440,6 @@ a,b,a
 {a: 2, b: 1}
 ```
 
-The same shape over a `Set`, with `insert`'s two-argument form:
-
-```domain run
-Cursed Energy: stdin
-Cursed Technique: Split Text by ","
-Maximum Technique: Fold
-    Seed: (xs) -> emptyset("")
-    Using: (acc, w) -> insert(acc, w)
-Maximum Technique: Count
-Reveal: stdout
-```
-```input
-a,b,a,c
-```
-```output
-3
-```
-
-
-Every collection has a constructor and a functional update reachable from
-inside an expression, so any of them can be a `Fold` accumulator — including
-through a measured `Seed:`, which is itself an expression.
-
-Every update below is **functional**: it returns a new collection and leaves its
-argument untouched. That is not a stylistic choice — a lambda may be applied to
-the same value twice (the optimizer folds constants by doing exactly that), and
-an in-place update would let the second application see the first one's work.
-
-| Builtin | Type | Behavior |
-|---|---|---|
-| `toset(xs)` | `List<T> -> Set<T>` (T keyable, a List of keyables included) | Deduplicates, keeping first-seen order — `Convert To Set` inside a lambda. |
-| `emptyset(v)` | `T -> Set<T>` (T keyable, a List of keyables included) | The empty set. `v` is a **type witness**, never stored: an absence cannot say what it is an absence of, which is the same reason `sparse(d)` takes a default. |
-| `tomap(ps)` | `List<(K,V)> -> Map<K,V>` (K keyable, a List of keyables included) | Builds from key/value pairs; last write wins. |
-| `emptymap(k, v)` | `K × V -> Map<K,V>` (K keyable, a List of keyables included) | The empty map; both arguments are type witnesses. |
-| `entries(m)` | `Map<K,V> -> List<(K,V)>` | Pairs in insertion order — the inverse of `tomap`. |
-| `insert(s, v)` | `Set<T> × T -> Set<T>` | A copy with `v` added. |
-| `insert(m, k, v)` | `Map<K,V> × K × V -> Map<K,V>` | A copy with `k` bound to `v`. |
-| `del(s, v)` | `Set<T> × T -> Set<T>` | A copy without `v`. Absent is not an error. |
-| `del(m, k)` | `Map<K,V> × K -> Map<K,V>` | A copy without `k`. Absent is not an error. |
-| `union(a, b)` | `Set<T> × Set<T> -> Set<T>` | All of `a`, then `b`'s new elements. |
-| `intersect(a, b)` | `Set<T> × Set<T> -> Set<T>` | Elements in both, in `a`'s order. |
-| `difference(a, b)` | `Set<T> × Set<T> -> Set<T>` | Elements of `a` not in `b`. |
-| `setat(g, r, c, v)` | `Grid<T> × Int × Int × T -> Grid<T>` | A copy with cell `(r, c)` replaced. **Error** out of bounds — a dense grid is finite, so unlike `put` there is no cell to write. |
-| `cellpoints(g)` | `Sparse<T> -> List<(Int, Int)>` | The set cells' coordinates in sorted row-major order. `cells` counts them; this is what walks them. |
-
-So a fold can carry real state:
-
-```domain run
-Cursed Energy: stdin
-Cursed Technique: Extract Integers
-Cursed Technique: Chunk 2
-Maximum Technique: Fold
-    Seed: (xs) -> emptyset(list(0))
-    Using: (seen, c) -> insert(seen, sort(c))
-Cursed Technique: Apply
-    Using: (seen) -> tuple(size(seen), contains(seen, list(1, 2)), contains(seen, list(2, 1)))
-Reveal: stdout
-```
-```input
-2 1 1 2 3 4 4 3
-```
-```output
-[2, true, false]
-```
-
-A `List` of keyables may be a Set element, so a seen-set of whole states
-works: here each chunk is sorted and inserted, so the chunks `2 1` and `1 2` land on
-one element and `[2, 1]` is never a member.
-
 A `Map` may be keyed by a List the same way — a tally over whole states:
 
 ```domain run
@@ -402,3 +456,12 @@ Reveal: stdout
 ```output
 {[1, 1]: 2, [0, 2]: 2, [1, 0]: 1, [0, 1]: 1, [1, 2]: 1, [0, 0]: 1}
 ```
+
+Every collection has a constructor and a functional update reachable from
+inside an expression, so any of them can be a `Fold` accumulator — including
+through a measured `Seed:`, which is itself an expression.
+
+Every update below is **functional**: it returns a new collection and leaves its
+argument untouched. That is not a stylistic choice — a lambda may be applied to
+the same value twice (the optimizer folds constants by doing exactly that), and
+an in-place update would let the second application see the first one's work.

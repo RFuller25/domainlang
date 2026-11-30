@@ -229,3 +229,31 @@ func TestBuiltinCallErrors(t *testing.T) {
 		}
 	}
 }
+
+// An unknown function names what was probably meant instead of listing every
+// builtin.
+func TestUnknownFunctionHints(t *testing.T) {
+	for name, want := range map[string]string{
+		"map":        "pipeline body",
+		"len":        "spells it length",
+		"neigbors8":  "did you mean neighbors8",
+		"frobnicate": "docs/expressions.md",
+	} {
+		hint := unknownFunctionHint(name)
+		if !strings.Contains(hint, want) {
+			t.Errorf("unknownFunctionHint(%q) = %q, want it to mention %q", name, hint, want)
+		}
+	}
+	// A spelling offered must not itself be a builtin's name, or the hint
+	// could never fire.
+	for k := range otherSpellings {
+		if _, ok := builtinArity[k]; ok {
+			t.Errorf("otherSpellings[%q]: %q is a builtin", k, k)
+		}
+	}
+	for k := range higherOrder {
+		if _, ok := builtinArity[k]; ok {
+			t.Errorf("higherOrder[%q]: %q is a builtin", k, k)
+		}
+	}
+}

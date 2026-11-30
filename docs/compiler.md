@@ -327,9 +327,19 @@ The full AoC toolbox surface is compiled:
   both zero by default — so neither backend refuses a large input.
 - **Expression builtins:** all of them compile (the toolbox group included). Points lower to the interned
   `(Int, Int)` tuple struct; `padd`/`manhattan`/`rotl`/`rotr`/`dirs4`/
-  `neighbors4`/`neighbors8`/`solve2x2` become concrete `dm*` helpers over
-  that struct; the sparse group (`sparse`/`put`/`has`/`cells`/bounds and
-  total `at`) compiles against `dmSparse[T]`.
+  `neighbors4`/`neighbors8`/`neighborvals4`/`neighborvals8`/`countneighbors4`/
+  `countneighbors8`/`solve2x2` become concrete `dm*` helpers over that
+  struct; the sparse group (`sparse`/`put`/`has`/`cells`/bounds and total
+  `at`, and the neighbour builtins over a `Sparse`) compiles against
+  `dmSparse[T]`.
+- **The solver expansions** — `Solve Linear System`, `Extrapolate`,
+  `Polygon Area`, `Minimum Cut`, `Largest Clique`, `Longest Path`,
+  `Compress Coordinates` — and the `mapranges` builtin are not reimplemented
+  for the compiler. Their algorithms live once, in package `solve`, as plain
+  Go with every top-level name prefixed `dm`; the interpreter calls them, and
+  the code generator embeds the same files (`solve.Decls`) into the generated
+  program with their imports. The emitter only converts values in and out,
+  so the two backends cannot drift.
 
 `TestCompiledToolboxMatchesInterpreter` pins interpreter/binary parity
 over the toolbox programs (including the shapes of examples 11–15),

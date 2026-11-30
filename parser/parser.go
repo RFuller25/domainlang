@@ -805,6 +805,17 @@ func (p *parser) parseArg() (*ast.Arg, error) {
 		return nil, err
 	}
 	arg.Value = val
+	if p.cur().Kind != token.NEWLINE {
+		// A literal or a name followed by more — `Seed: tuple(50, 0)`,
+		// `Seed: 2 * n` — is an expression where a value was expected. The
+		// generic "expected NEWLINE" says nothing about why; this says the
+		// spelling that works.
+		switch val.(type) {
+		case ast.IntArg, ast.FloatArg, ast.StringArg, ast.IdentArg:
+			return nil, p.errf("%s: takes one value (a number, a string or a name) or a lambda; "+
+				"to compute it, write a lambda: %s: (x) -> …", arg.Name, arg.Name)
+		}
+	}
 	if _, err := p.expect(token.NEWLINE); err != nil {
 		return nil, err
 	}

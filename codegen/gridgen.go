@@ -14,6 +14,15 @@ func (g *gen) emitConvertToGrid(n *ir.Node, in string) string {
 	if n.In.Equal(ir.List(ir.Text())) {
 		return g.emitGridFromText(n, in)
 	}
+	if n.In.Equal(ir.Text()) {
+		// Split into lines as the Split primitive does, then the List<Text> path.
+		g.imp("strings")
+		lines := g.fresh("lines")
+		g.wl("%s := strings.Split(%s, \"\\n\")", lines, in)
+		asList := *n
+		asList.In = ir.List(ir.Text())
+		return g.emitGridFromText(&asList, lines)
+	}
 	return g.emitGridFromRows(n, in)
 }
 

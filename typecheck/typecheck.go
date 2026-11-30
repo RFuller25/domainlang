@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 
 	"domain/ast"
 	"domain/builtins"
@@ -211,7 +210,7 @@ var Builtins = []string{
 	"prow", "put", "reverse", "rotl", "rotr", "row",
 	"rows", "set", "sparse", "sum",
 	"take", "textjoin", "tuple",
-	"slice", "indexof",
+	"slice", "indexof", "countof",
 
 	"psub", "pscale", "chebyshev", "dirs8", "around4", "around8",
 	"nearby4", "nearby8",
@@ -286,7 +285,7 @@ var builtinArity = map[string]int{
 	// heterogeneous tuple construction
 	"tuple": -1, // variadic, >= 2
 	// text (the rest of the text builtins are in package builtins)
-	"slice": 3, "indexof": 2, "textjoin": 2,
+	"slice": 3, "indexof": 2, "countof": 2, "textjoin": 2,
 	// points (tuples of (row, col)) and grid geometry
 	"point": 2, "prow": 1, "pcol": 1, "padd": 2, "manhattan": 2,
 	"rotl": 1, "rotr": 1, "dirs4": 0, "dirs8": 0,
@@ -388,8 +387,7 @@ func callType(x *ast.CallExpr, env Env) (*ir.Type, error) {
 	name := id.Name
 
 	if _, known := builtinArity[name]; !known {
-		return nil, fmt.Errorf("%s: unknown function %q (builtins: %s)",
-			x.Pos, name, strings.Join(Builtins, ", "))
+		return nil, fmt.Errorf("%s: unknown function %q%s", x.Pos, name, unknownFunctionHint(name))
 	}
 	if err := CheckArity(name, len(x.Args)); err != nil {
 		return nil, fmt.Errorf("%s: %v", x.Pos, err)
@@ -706,6 +704,17 @@ func callType(x *ast.CallExpr, env Env) (*ir.Type, error) {
 			return nil, fmt.Errorf("%s: contains value must be %s, got %s", x.Pos, elem, args[1])
 		}
 		return ir.Bool(), nil
+	case "countof":
+		if args[0] == nil || args[0].Kind != ir.KList {
+			return nil, fmt.Errorf("%s: countof needs a List argument, got %s (occurrences counts inside Text)", x.Pos, args[0])
+		}
+		if err := needListKeyable(x, "countof", args[0].Elem); err != nil {
+			return nil, err
+		}
+		if !args[1].Equal(args[0].Elem) {
+			return nil, fmt.Errorf("%s: countof value must be %s, got %s", x.Pos, args[0].Elem, args[1])
+		}
+		return ir.Int(), nil
 	case "get":
 		if args[0] == nil || args[0].Kind != ir.KMap {
 			return nil, fmt.Errorf("%s: get needs a Map argument, got %s", x.Pos, args[0])

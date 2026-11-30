@@ -748,6 +748,27 @@ const declContains = `func dmContains[T comparable](xs []T, v T) bool {
 	return false
 }`
 
+const declCountOf = `func dmCountOf[T comparable](xs []T, v T) int64 {
+	var n int64
+	for _, e := range xs {
+		if e == v {
+			n++
+		}
+	}
+	return n
+}`
+
+const declLCountOf = `func dmLCountOf[T any](xs []T, v T, kf func(T) string) int64 {
+	k := kf(v)
+	var n int64
+	for _, e := range xs {
+		if kf(e) == k {
+			n++
+		}
+	}
+	return n
+}`
+
 const declAbs = `func dmAbs[T int64 | float64](n T) T {
 	if n < 0 {
 		return -n

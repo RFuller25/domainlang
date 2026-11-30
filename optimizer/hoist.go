@@ -131,7 +131,7 @@ var hoistCost = map[string]bool{
 	"chunk": true, "windows": true, "range": true, "fill": true,
 	"chars": true, "split": true, "words": true, "textjoin": true, "replace": true,
 	"occurrences": true, "repeat": true, "upper": true, "lower": true,
-	"indexof": true, "contains": true,
+	"indexof": true, "contains": true, "countof": true,
 	"graph": true, "nodes": true, "edges": true, "roots": true, "leaves": true,
 	"reachable": true, "hascycle": true, "flipedges": true, "undirected": true,
 	"subgraph": true, "mergegraphs": true, "weightsum": true, "cellpoints": true,

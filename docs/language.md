@@ -180,7 +180,7 @@ An argument's value is one of:
 | Kind | Example |
 |---|---|
 | a string | `Using: "{a:int}-{b:int}"` |
-| an integer | `k: 3`, `Seed: 0` |
+| an integer | `k: 3`, `Seed: 0` (a value that must be computed is a lambda: `Seed: (xs) -> tuple(50, 0)`) |
 | a bare word | `Mode: First` |
 | a list of names | `From: moves, rows` |
 | a lambda | `Using: (a, b) -> a + b` |

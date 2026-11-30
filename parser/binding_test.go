@@ -185,3 +185,17 @@ Cursed Technique: Map Each
 		})
 	}
 }
+
+// An argument that takes one value, written as an expression, says to write a
+// lambda rather than "expected NEWLINE".
+func TestArgExpressionWantsALambda(t *testing.T) {
+	for _, src := range []string{
+		"Cursed Energy: stdin\nMaximum Technique: Fold\n    Seed: tuple(50, 0)\n    Using: (a, x) -> a\n",
+		"Cursed Energy: stdin\nMaximum Technique: Fold\n    Seed: 2 * 3\n    Using: (a, x) -> a\n",
+	} {
+		err := parseErr(t, src)
+		if err == nil || !strings.Contains(err.Error(), "write a lambda: Seed: (x) ->") {
+			t.Errorf("%q: got %v", src, err)
+		}
+	}
+}

@@ -7,7 +7,7 @@ how to combine two of them.
 
 This page covers lambdas, operators, conditionals, naming and updating values,
 and the two things that sit between expressions and the pipeline: stage
-bindings and pipeline bodies. The 208 builtin functions are on
+bindings and pipeline bodies. The 217 builtin functions are on
 [their own pages](#builtin-functions).
 
 Expressions are type-checked with the rest of the program, before anything
@@ -140,7 +140,9 @@ groups right to left. A minus sign in front of a number negates it.
 
 Things worth knowing:
 
-- **`=` is equality, always.** Writing to a name is spelled `:=`.
+- **`=` is equality, always.** Writing to a name is spelled `:=`. `==`,
+  `!=`, `&&`, `||` and `!` are not operators; writing one is an error that
+  names the Domain spelling (`=`, `ikke a = b`, `and`, `or`, `ikke`).
 - **`ikke` means "not"** (it is the Norwegian word). It binds looser than a
   comparison and tighter than `and`: `ikke a = b` is `ikke (a = b)`, and
   `ikke a and b` is `(ikke a) and b`.
@@ -657,17 +659,20 @@ time fails the whole expression.
 
 ## Builtin functions
 
-There are 208 builtin functions. They behave identically whether the program
+There are 217 builtin functions. They behave identically whether the program
 is interpreted or compiled, down to the wording of their error messages.
+Looking for a job on a list, map or set rather than a function name?
+[lists-and-maps.md](lists-and-maps.md) lists every one, with the pipeline
+statement and the function that each do it.
 
 | Page | Covers |
 |---|---|
-| [ref-builtins-list.md](ref-builtins-list.md) | Lists, tuples and grids: indexing, slicing, sorting, zipping, chunking |
-| [ref-builtins-collections.md](ref-builtins-collections.md) | Maps and Sets: reading them, building and updating them |
+| [ref-builtins-list.md](ref-builtins-list.md) | Lists — building, reading, searching, changing, sorting, zipping, chunking — tuples and integer ranges |
+| [ref-builtins-collections.md](ref-builtins-collections.md) | Maps and Sets — building, reading, changing, combining — graphs, and what an update costs |
 | [ref-builtins-math.md](ref-builtins-math.md) | Integer maths and floats |
 | [ref-builtins-text.md](ref-builtins-text.md) | Text |
 | [ref-builtins-bits.md](ref-builtins-bits.md) | Bit operations, logic and number theory |
-| [ref-builtins-records.md](ref-builtins-records.md) | Records, points and grid geometry, sparse grids |
+| [ref-builtins-records.md](ref-builtins-records.md) | Records, dense grids (reading cells, neighbours), points and distances, sparse grids |
 | [ref-builtins-view.md](ref-builtins-view.md) | Building, combining and styling a picture (for games) |
 | [ref-builtins-chance.md](ref-builtins-chance.md) | Random numbers and the clock |
 
@@ -688,4 +693,5 @@ Each page has worked examples for its group.
   the pipeline.
 - **Recursion.** Use `Domain Expansion: Explore`
   ([reference](ref-expansions.md)) for searching and counting over a space of
-  states.
+  states, and `Longest Path`, `Minimum Cut` or `Largest Clique` for the graph
+  searches that usually call for it.

@@ -96,10 +96,12 @@ Reveal: stdout
 [1, 2, 3]
 ```
 
-### Convert To Grid — `List<List<T>> | List<Text> | Sparse<T> -> Grid<T>`
+### Convert To Grid — `Text | List<List<T>> | List<Text> | Sparse<T> -> Grid<T>`
 
-Three forms, chosen by input type:
+Four forms, chosen by input type:
 
+- `Text -> Grid<Text>` — the raw input: split into lines exactly as
+  `Split Text by "\n"` would, then one cell per character.
 - `List<List<T>> -> Grid<T>` — each inner list is a row; rows must be equal
   length (a ragged grid is a runtime error).
 - `List<Text> -> Grid<Text>` — each character (rune) becomes a cell.
@@ -111,12 +113,12 @@ Three forms, chosen by input type:
   memory-hungry rather than refused. Only a box beyond what any machine could
   allocate is an error.
 
-From `List<Text>`, each character becomes a cell — the char-grid form almost
-every grid puzzle opens with:
+From `Text`, each line is a row and each character a cell — the char-grid
+form almost every grid puzzle opens with. (`Split Text by "\n"` first, then
+`Convert To Grid` on the `List<Text>`, builds the same grid.)
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
 Channeled Energy: Convert To Grid
 Maximum Technique: Count Cells
     Using: (c) -> c = "#"

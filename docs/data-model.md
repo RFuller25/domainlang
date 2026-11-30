@@ -85,6 +85,10 @@ A point on a grid is a tuple `(Int, Int)` of row and column.
 A tuple **prints like a list**: `[3, x]`. The parenthesized spelling
 `(Int, Text)` is how the *type* is written, never the value.
 
+Every job on a list — statement and function — is in
+[lists-and-maps.md](lists-and-maps.md); the functions in full are on
+[ref-builtins-list.md](ref-builtins-list.md).
+
 ## Records
 
 A record is a fixed set of named fields.
@@ -129,14 +133,17 @@ over channels, and `intersect`, `union` and `difference` are builtins.
 There is no literal syntax for a Map or Set. Braces in a lambda always build
 a record.
 
-See [ref-builtins-collections.md](ref-builtins-collections.md).
+Every job on a map or a set — statement and function — is in
+[lists-and-maps.md](lists-and-maps.md); the functions in full are on
+[ref-builtins-collections.md](ref-builtins-collections.md).
 
 ## Grids
 
 A `Grid<T>` is a rectangle of cells.
 
-- **You get one from** `Convert To Grid`: a `List<Text>` becomes a grid of
-  single characters, and a `List<List<T>>` becomes a `Grid<T>`. The prelude's
+- **You get one from** `Convert To Grid`: raw `Text` (split into lines) or a
+  `List<Text>` becomes a grid of single characters, and a `List<List<T>>`
+  becomes a `Grid<T>`. The prelude's
   `Digit Grid` goes straight from text to a `Grid<Int>`.
 - **Positions are `(row, col)`, starting at 0.**
 - **Reading outside the grid is an error**:
@@ -145,13 +152,15 @@ A `Grid<T>` is a rectangle of cells.
   return positions inside the grid.
 - **Four neighbours or eight** is decided by which function you call:
   `neighbors4` / `neighbors8` for a position in a grid, `around4` / `around8`
-  for a bare point.
+  for a bare point. `neighborvals4` / `neighborvals8` give the neighbours'
+  values instead of their positions, and `countneighbors4` /
+  `countneighbors8` count the ones equal to a value.
 - **It prints** as its rows, one per line.
 
 The operations on grids are `Map Cells`, `Find Cells`, `Count Cells`,
 `Transpose`, `Subgrid`, `Pad Grid`, `Rotate Grid` and `Flip Grid`
 ([grid transforms](ref-transforms-grid.md)), and the searches `BFS`,
-`Dijkstra`, `Flood Fill` and `Connected Components`
+`Dijkstra`, `Flood Fill`, `Connected Components` and `Longest Path`
 ([expansions](ref-expansions.md)). Inside a lambda, `at`, `inbounds`, `row`,
 `col`, `rows` and `cols` read one.
 
@@ -174,6 +183,11 @@ extent in advance: scattered points, cellular automata, anything that draws.
 - **`Map Cells` transforms the default too**, since the default is the value
   of every unwritten cell. The `(grid, row, col)` form of its lambda is for
   dense grids only.
+- **Neighbours have no edge.** `neighborvals4` / `neighborvals8` and
+  `countneighbors4` / `countneighbors8` take a `Sparse` too, and see all four
+  or eight surrounding cells, an unwritten one reading the default.
+  `neighbors4` / `neighbors8` (positions) need a dense grid; `around4` /
+  `around8` are the sparse-plane positions.
 
 **Getting one** — `Convert To Sparse Grid` with a `Default:` value, from:
 

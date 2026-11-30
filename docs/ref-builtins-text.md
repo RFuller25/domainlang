@@ -54,6 +54,7 @@ noon
 | `startswith(s, p)` / `endswith(s, p)` | `Text × Text -> Bool` | Prefix / suffix test. |
 | `replace(s, old, new)` | `Text × Text × Text -> Text` | Every occurrence. |
 | `trim(s)` | `Text -> Text` | Leading and trailing whitespace removed. |
+| `md5(s)` | `Text -> Text` | The MD5 digest of `s` as 32 lowercase hex digits — the hash older puzzles mine for leading zeros. |
 | `upper(s)` / `lower(s)` | `Text -> Text` | Case folding. |
 | `textjoin(xs, sep)` | `List<T> × Text -> Text` | Renders each element exactly as `Reveal` would (`Text` elements pass through unchanged; `Int`, `Float`, `Bool`, `Record`, and any other renderable type are converted) and joins the results with `sep`. `List<Text>` is the expression layer's `Join`. |
 | `split(s, sep)` | `Text × Text -> List<Text>` | The expression layer's `Split Text by`. An empty separator splits into runes, like `chars`. Line splitting is `split(s, "\n")` — the pipeline layer's `Lines` Shikigami is the same operation. |

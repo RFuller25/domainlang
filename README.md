@@ -196,7 +196,7 @@ What you get:
   line into a typed record.
 - **Types** checked before the program runs: Int, Float, Text, Bool, List,
   Tuple, Record, Map, Set, Grid, Sparse (an unbounded plane) and Graph.
-- **Lambdas** with 208 builtins for lists, text, maths, bits, points and
+- **Lambdas** with 217 builtins for lists, text, maths, bits, points and
   grids — and, where a lambda is not enough, an indented pipeline in its
   place.
 - **Grid and graph searches** as one-liners: BFS, Dijkstra, flood fill,
@@ -227,6 +227,9 @@ ir/         typed pipeline graph, value/type model, runtime collections
 typecheck/  static expression typer (lambda output-type inference)
 eval/       dynamic expression evaluator (lambda bodies, runtime field access)
 builtins/   registry of expression builtins: typing rule, evaluator and emitter in one place
+solve/      numerical and graph solvers (linear systems, extrapolation, polygon area, min cut,
+            cliques, longest path, ranges, compression) written once: the interpreter calls
+            them and the compiler splices the same source into the binary
 prims/      primitive vocabulary + resolver/typechecker + Shikigami + prelude
 optimizer/  51 numbered passes: algorithm substitution, fusion, dead code, expression simplification, idioms, linear accumulators
 mahoraga/   input-adaptive codegen tunings: measure, search a catalogue, verify/replay
@@ -289,7 +292,8 @@ are checked against the code (`go test ./docs`).
 
 - Integers are 64-bit; there are no big integers.
 - There is no recursion and no recursive data. `Domain Expansion: Explore`
-  covers most problems that look recursive.
+  covers most problems that look recursive, and `Longest Path`, `Minimum Cut`
+  and `Largest Clique` cover the graph searches that usually need it.
 - `While`, `Iterate Until Fixed Point` and `Unfold` stop with an error after a
   billion iterations.
 

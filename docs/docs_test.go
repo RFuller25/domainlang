@@ -100,22 +100,30 @@ func repoFile(t *testing.T, rel string) string {
 // Every primitive the registry exposes is described in the reference. A
 // primitive that ships without documentation is invisible to users.
 func TestEveryPrimitiveIsDocumented(t *testing.T) {
-	ref := referenceText(t)
+	heads := primitiveHeadings(t)
 	var missing []string
 	for _, p := range prims.AllPrimitives() {
 		// "id" is the placeholder ID of the generated one-per-variant
 		// primitives (Any/All, Take While/Drop While, …); each real variant is
 		// named in its own Match phrase, and the reference documents those.
 		if p.ID == "" || p.ID == "id" {
+			for _, ph := range p.Phrases {
+				if !heads[ph] && !headingExempt[ph] {
+					missing = append(missing, ph)
+				}
+			}
 			continue
 		}
-		if !strings.Contains(ref, p.ID) {
+		// A heading of its own (or a shared one, `All Pairs / Combinations
+		// k`), so it can be found and linked to — a mention in passing does
+		// not count.
+		if !heads[p.ID] && !headingExempt[p.ID] {
 			missing = append(missing, p.ID)
 		}
 	}
 	if len(missing) > 0 {
 		sort.Strings(missing)
-		t.Errorf("primitives missing from the ref-*.md pages: %s", strings.Join(missing, ", "))
+		t.Errorf("primitives with no heading in the ref-*.md pages or language.md: %s", strings.Join(missing, ", "))
 	}
 }
 
@@ -125,14 +133,17 @@ func TestEveryBuiltinIsDocumented(t *testing.T) {
 	ref := expressionRefText(t)
 	var missing []string
 	for _, b := range typecheck.Builtins {
-		// Documented in the builtin tables as `name(args)`.
-		if !strings.Contains(ref, "`"+b+"(") {
+		// Documented as a row of a builtin table — `| `name(args)` | type |
+		// behaviour |`, the name in the first cell — not merely mentioned in
+		// prose, where nobody scanning a table would find it.
+		row := regexp.MustCompile("(?m)^\\| [^|]*`" + regexp.QuoteMeta(b) + "\\(")
+		if !row.MatchString(ref) {
 			missing = append(missing, b)
 		}
 	}
 	if len(missing) > 0 {
 		sort.Strings(missing)
-		t.Errorf("builtins missing from the expression reference: %s", strings.Join(missing, ", "))
+		t.Errorf("builtins with no row in a builtin table: %s", strings.Join(missing, ", "))
 	}
 
 	// The count appears in several places as a selling point; pin every
@@ -583,4 +594,49 @@ func TestTheToolboxPointsAtThingsThatExist(t *testing.T) {
 			t.Errorf("aoc-toolbox.md sends a reader to the prelude Shikigami %q, which the prelude does not define", m[1])
 		}
 	}
+}
+
+// headingExempt are primitives written under another name, so a heading for
+// the name a program uses is where they are documented.
+var headingExempt = map[string]bool{
+	"Emit": true, // written `Reveal:`; "## Reveal — output" in language.md
+}
+
+// primitiveHeadings is every name a `##`/`###` heading of the reference pages
+// or language.md documents: the text before the signature's em dash, each
+// name of a combined heading ("A / B", "A, B"), and a trailing placeholder
+// (`Combinations k`) dropped.
+func primitiveHeadings(t *testing.T) map[string]bool {
+	t.Helper()
+	out := map[string]bool{}
+	pages := append(referencePages(t), "language.md")
+	for _, page := range pages {
+		fence := false
+		for line := range strings.SplitSeq(docFile(t, page), "\n") {
+			if strings.HasPrefix(strings.TrimSpace(line), "```") {
+				fence = !fence
+				continue
+			}
+			if fence {
+				continue
+			}
+			name, ok := strings.CutPrefix(line, "### ")
+			if !ok {
+				name, ok = strings.CutPrefix(line, "## ")
+			}
+			if !ok {
+				continue
+			}
+			if i := strings.Index(name, "—"); i >= 0 {
+				name = name[:i]
+			}
+			for _, part := range strings.FieldsFunc(name, func(r rune) bool { return r == '/' || r == ',' }) {
+				part = strings.TrimSpace(part)
+				out[part] = true
+				out[strings.TrimSuffix(part, " k")] = true
+				out[strings.TrimSuffix(part, "s")] = true
+			}
+		}
+	}
+	return out
 }

@@ -7,6 +7,16 @@ One class of the [primitive reference](primitives.md).
 These are the optimizer's targets: you name an algorithm, the compiler owes
 you its *result*.
 
+| Kind | Expansions |
+|---|---|
+| ordering and combinatorics | [Sort / Quicksort](#sort--quicksort--listt---listt-t-ordered), [Sort By](#sort-by--listt--t---k---listt-k-ordered), [All Pairs / Combinations](#all-pairs--combinations-k--listt--mode--lambda---), [Sliding Reduce](#sliding-reduce--listint---listint), [Permutations](#permutations--listt---listlistt), [Subsets](#subsets--listt---listlistt) |
+| searching states | [Explore](#explore--s--s---lists---lists--int--mapsint--v-s-keyable-int-text-or-liststuplesrecords-of-them) |
+| grid searches | [BFS](#bfs--gridt--t---bool---gridint--graphk--start---mapkint), [Dijkstra](#dijkstra--gridint---gridint--graphk--start---mapkint), [Flood Fill](#flood-fill--gridt--t---bool---gridint), [Connected Components](#connected-components--gridt--t---bool---int--graphk---int), [Longest Path](#longest-path--graphk--start--goal---int--gridt--t---bool--start--goal---int) |
+| graphs | [Topological Sort](#topological-sort--graphk--mapk-listk--listk-k---listk-k-keyable), [Shortest Path](#shortest-path--graphk--start--goal---listk), [Root](#root--graphk---k), [Accumulate Up](#accumulate-up--graphk--k---int---mapkint), [Minimum Spanning Tree](#minimum-spanning-tree--graphk---graphk), [Strongly Connected Components](#strongly-connected-components--graphk---listlistk), [Minimum Cut](#minimum-cut--graphk---listlistk--int--listk-k), [Largest Clique](#largest-clique--graphk---listk), [Longest Path](#longest-path--graphk--start--goal---int--gridt--t---bool--start--goal---int) |
+| mathematics | [Solve Linear System](#solve-linear-system--listlistint---listint--listfloat), [Extrapolate](#extrapolate--listint---int), [Polygon Area](#polygon-area--listint-int--listlistint---float--int), [Compress Coordinates](#compress-coordinates--listint--listint-int--listlistint---same-shape) |
+| other languages | [Foreign Block](#foreign-block--t---text-or-a-declared-in---out) |
+| Game Dev | [Request](#request--w---w-game-dev), [Load](#load--w---t-game-dev), [Save](#save--w---w-game-dev) |
+
 ### Sort / Quicksort — `List<T> -> List<T>` (T ordered)
 
 ```domain
@@ -1252,6 +1262,468 @@ It answers the components rather than a count, unlike `Connected Components`:
 recoverable from a number. The components come out in a topological order of
 the groups — one that can reach another comes first — and each component's
 nodes in the graph's insertion order.
+
+### Solve Linear System — `List<List<Int>> -> List<Int> | List<Float>`
+
+```domain
+Domain Expansion: Solve Linear System
+    Mode: Smallest
+```
+
+`Mode:` is `Integer` (the default), `Float` or `Smallest`.
+
+Solves simultaneous linear equations exactly, in rational arithmetic, so a
+large coefficient never loses a digit. Each inner list is one equation: one
+coefficient per unknown, then the right-hand side. `[94, 22, 8400]` is
+`94a + 22b = 8400`. The answer lists the unknowns in column order.
+
+- **`Integer`** (the default) — the one solution, when it is made of whole
+  numbers. When the equations contradict each other, or their one solution
+  has a fraction in it, there is no integer solution and the answer is the
+  **empty list**, which a puzzle filters on rather than fails over. Equations
+  that leave an unknown free (infinitely many solutions) are an error that
+  points at `Smallest`.
+- **`Float`** — the one solution as `Float`s, or the empty list when there is
+  none.
+- **`Smallest`** — the non-negative integer solution with the smallest sum, or
+  the empty list when there is none: "the fewest button presses". It searches
+  the free unknowns, and each needs a ceiling, which it takes from any
+  equation whose numbers are all non-negative (an unknown with coefficient `a`
+  in it is at most `rhs / a`). A free unknown no such equation limits is an
+  error.
+
+Two buttons, one prize. The second machine's solution is fractional, so it has
+no answer:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n\n"
+Cursed Technique: Extract Integers
+Cursed Technique: Map Each
+    Using: (n) -> list(list(item(n, 0), item(n, 2), item(n, 4)), list(item(n, 1), item(n, 3), item(n, 5)))
+Cursed Technique: Map Each
+    Domain Expansion: Solve Linear System
+Reveal: stdout
+```
+```input
+Button A: X+94, Y+34
+Button B: X+22, Y+67
+Prize: X=8400, Y=5400
+
+Button A: X+26, Y+66
+Button B: X+67, Y+21
+Prize: X=12748, Y=12176
+```
+```output
+[[80, 40], []]
+```
+
+With more unknowns than independent equations, `Smallest` picks the cheapest
+solution. Here three buttons add to two counters, `a + b = 3` and
+`b + c = 4`:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Extract Integers
+Domain Expansion: Solve Linear System
+    Mode: Smallest
+Reveal: stdout
+```
+```input
+1 1 0 3
+0 1 1 4
+```
+```output
+[0, 3, 1]
+```
+
+### Extrapolate — `List<Int> -> Int`
+
+```domain
+Domain Expansion: Extrapolate
+    Mode: Previous
+```
+
+`Mode:` is `Next` (the default) or `Previous`; `Index: n` instead asks for any position.
+
+The next term of a sequence — or, with `Mode: Previous`, the one before it, or
+with `Index:`, the term at any position (0 is the first; past the end looks
+forward, below zero looks back). It is discrete calculus: the sequence's
+finite differences are taken until they are all zero, and they fix the
+lowest-degree polynomial through every term, which is then evaluated exactly.
+A sequence of `n` terms always has one, of degree at most `n - 1`.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Extract Integers
+Cursed Technique: Map Each
+    Domain Expansion: Extrapolate
+Maximum Technique: Sum
+Reveal: stdout
+```
+```input
+0 3 6 9 12 15
+1 3 6 10 15 21
+10 13 16 21 30 45
+```
+```output
+114
+```
+
+`Index:` is how a puzzle that grows quadratically is answered far out: measure
+the first few values, then ask for the one at step 26501365. Here the values
+of `n²` at 0, 1 and 2 give the value at a million:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Extract Integers
+Domain Expansion: Extrapolate
+    Index: 1000000
+Reveal: stdout
+```
+```input
+0 1 4
+```
+```output
+1000000000000
+```
+
+### Polygon Area — `List<(Int, Int)> | List<List<Int>> -> Float | Int`
+
+```domain
+Domain Expansion: Polygon Area
+    Mode: Cells
+```
+
+`Mode:` is `Area` (the default), `Interior` or `Cells`.
+
+Measures the closed polygon through a list of corners, taken in order (the
+last joins back to the first). A corner is a point, or a pair of integers as
+`Extract Integers` gives them for a line. It is Green's theorem on a grid: the
+shoelace formula for the area, and Pick's theorem for the points.
+
+- **`Area`** (the default) — the enclosed area, a `Float` because integer
+  corners can enclose a half.
+- **`Interior`** — how many lattice points lie strictly inside: the tiles a
+  pipe loop encloses.
+- **`Cells`** — the points inside *and* on the boundary: every cell a trench
+  dug around those corners covers, the trench included.
+
+Corners in between straight runs do no harm, so the whole loop of cells works
+as well as its corners:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Match Pattern
+    Using: "{d:char} {n:int}"
+Maximum Technique: Fold
+    Seed: (xs) -> list(point(0, 0))
+    Using: (acc, m) -> concat(acc, list(padd(last(acc), pscale(if m.d = "R" then point(0, 1) else if m.d = "L" then point(0, -1) else if m.d = "U" then point(-1, 0) else point(1, 0), m.n))))
+Domain Expansion: Polygon Area
+    Mode: Cells
+Reveal: stdout
+```
+```input
+R 6
+D 5
+L 2
+D 2
+R 2
+D 2
+L 5
+U 2
+L 1
+U 2
+R 2
+U 3
+L 2
+U 2
+```
+```output
+62
+```
+
+A 4×4 square has area 16, nine lattice points inside and twenty-five
+counting its edges:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Match Pattern
+    Using: "{int},{int}"
+    Mode: Each
+Channel "inside":
+    Domain Expansion: Polygon Area
+        Mode: Interior
+Channel "area":
+    Domain Expansion: Polygon Area
+Maximum Technique: Combine
+    From: inside, area
+    Using: (inside, area) -> tuple(inside, area)
+Reveal: stdout
+```
+```input
+0,0
+0,4
+4,4
+4,0
+```
+```output
+[9, 16]
+```
+
+### Minimum Cut — `Graph<K> -> List<List<K>> | Int | List<(K, K)>`
+
+```domain
+Domain Expansion: Minimum Cut
+    Mode: Size
+```
+
+The cheapest set of edges whose removal splits the graph in two, the arcs
+read as undirected (a pair joined both ways counts once, at the larger
+weight; weights must not be negative). `Mode:` picks the answer:
+
+- **`Sides`** (the default) — the two halves, the first node's side first,
+  each in the graph's insertion order.
+- **`Size`** — the total weight of the cut edges; with unweighted arcs, how
+  many there are.
+- **`Edges`** — the cut edges themselves, each once, from the first side.
+
+It is the least maximum flow from the first node to any other, so it is
+exact rather than the randomised guess a contraction algorithm makes.
+Cutting the three wires and multiplying the halves' sizes:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Match Pattern
+    Using: "{a:word}: {bs:word+ sep=\" \"}"
+Cursed Technique: Map Each
+    Using: (m) -> zip(fill(length(m.bs), m.a), m.bs)
+Cursed Technique: Flatten
+Channeled Energy: Convert To Graph
+Domain Expansion: Minimum Cut
+Cursed Technique: Map Each
+    Using: (side) -> length(side)
+Maximum Technique: Product
+Reveal: stdout
+```
+```input
+jqt: rhn xhk nvd
+rsh: frs pzl lsr
+xhk: hfx
+cmg: qnr nvd lhk bvb
+rhn: xhk bvb hfx
+bvb: xhk hfx
+pzl: lsr hfx nvd
+qnr: nvd
+ntq: jqt hfx bvb xhk
+nvd: lhk
+lsr: lhk
+rzs: qnr cmg lsr rsh
+frs: qnr lhk lsr
+```
+```output
+54
+```
+
+Two triangles joined by one bridge: the bridge is the cut.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Split Each by " "
+Channeled Energy: Convert To Graph
+Domain Expansion: Minimum Cut
+    Mode: Edges
+Reveal: stdout
+```
+```input
+a b
+b c
+c a
+c d
+d e
+e f
+f d
+```
+```output
+[[c, d]]
+```
+
+### Largest Clique — `Graph<K> -> List<K>`
+
+```domain
+Domain Expansion: Largest Clique
+```
+
+The largest set of nodes every one of which is joined to every other, the
+arcs read as undirected — the biggest LAN party. The members come in the
+graph's insertion order; sort them for a password.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Split Each by "-"
+Channeled Energy: Convert To Graph
+Domain Expansion: Largest Clique
+Domain Expansion: Sort
+Cursed Technique: Apply
+    Using: (xs) -> textjoin(xs, ",")
+Reveal: stdout
+```
+```input
+ka-co
+ta-co
+de-co
+ta-ka
+de-ta
+ka-de
+co-tc
+kh-ta
+```
+```output
+co,de,ka,ta
+```
+
+How large it is, rather than who is in it, is a `Count` away:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Split Each by " "
+Channeled Energy: Convert To Graph
+Domain Expansion: Largest Clique
+Maximum Technique: Count
+Reveal: stdout
+```
+```input
+1 2
+2 3
+3 1
+3 4
+```
+```output
+3
+```
+
+### Longest Path — `Graph<K> × Start: × Goal: -> Int` | `Grid<T> × (T -> Bool) × Start: × Goal: -> Int`
+
+```domain
+Domain Expansion: Longest Path
+    Start: "a"
+    Goal: "d"
+```
+
+The greatest total weight of a path from `Start:` to `Goal:` that never visits
+a node twice, following arcs the way they point; `-1` when the goal cannot be
+reached. There is no shortcut for this question, so the graph is shrunk first:
+a node joined to exactly two others is a corridor, and becomes one arc of the
+summed weight. A maze's thousands of cells become its few dozen junctions, and
+the search runs over those.
+
+Over a graph:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Match Pattern
+    Using: "{a:word} {b:word} {w:int}"
+Cursed Technique: Map Each
+    Using: (m) -> tuple(m.a, m.b, m.w)
+Channeled Energy: Convert To Graph
+Domain Expansion: Longest Path
+    Start: "a"
+    Goal: "d"
+Reveal: stdout
+```
+```input
+a b 1
+b d 1
+a c 5
+c b 5
+c d 1
+```
+```output
+11
+```
+
+Over a `Grid`, the walkable cells are the ones `Using:` accepts, joined to
+their four neighbours, and `Start:`/`Goal:` are points measured from the grid.
+`Mode: Slopes` makes a cell holding `^`, `v`, `<` or `>` a one-way step in its
+arrow's direction (the default, `Free`, ignores them). Here the `>` is a dead
+end with slopes, so the longest walk is 8 steps; without them it is 12, up
+through that cell:
+
+```domain run
+Cursed Energy: stdin
+Channeled Energy: Convert To Grid
+Domain Expansion: Longest Path
+    Using: (c) -> ikke c = "#"
+    Start: (g) -> point(0, 1)
+    Goal: (g) -> point(rows(g) - 1, cols(g) - 2)
+    Mode: Slopes
+Reveal: stdout
+```
+```input
+#.#####
+#.....#
+#.#>#.#
+#.....#
+#####.#
+```
+```output
+8
+```
+
+### Compress Coordinates — `List<Int> | List<(Int, Int)> | List<List<Int>> -> same shape`
+
+```domain
+Domain Expansion: Compress Coordinates
+    Mode: Gaps
+```
+
+Replaces every coordinate by its rank among the distinct values on its axis,
+from 0, keeping the order and the shape: a list of numbers, a list of points
+(rows and columns ranked separately), or a list of coordinate lists, one
+column per position. A grid of a few hundred huge coordinates becomes a few
+hundred cells, small enough to draw and flood-fill. `Mode: Gaps` doubles the
+ranks, leaving a cell between neighbouring values so a fill cannot leak
+through a gap that compression would otherwise close.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Extract Integers
+Domain Expansion: Compress Coordinates
+Reveal: stdout
+```
+```input
+1000 7 1000 52
+```
+```output
+[2, 0, 2, 1]
+```
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Extract Integers
+Domain Expansion: Compress Coordinates
+    Mode: Gaps
+Reveal: stdout
+```
+```input
+7,1
+11,1
+11,7
+2,5
+```
+```output
+[[2, 0], [4, 0], [4, 4], [0, 2]]
+```
 
 ### Foreign Block — `T -> Text`, or a declared `In -> Out`
 

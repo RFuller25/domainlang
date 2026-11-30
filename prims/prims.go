@@ -445,6 +445,13 @@ var Core = []*Primitive{
 	permutations,
 	subsets,
 	explore,
+	solveLinearSystem,
+	extrapolate,
+	polygonArea,
+	minimumCut,
+	largestClique,
+	longestPath,
+	compressCoordinates,
 	// Before the grid searches and Sort: a foreign block's phrase is a bare
 	// language name, which no other matcher accepts, but the registry is
 	// ordered specific-first and this is as specific as a matcher gets.

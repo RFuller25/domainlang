@@ -86,7 +86,31 @@ with the reserved-name rule spelled out.
 carrying versus what the primitive needs, and when a single-step bridge
 exists, names the exact line to insert: `List<Text>` flowing into `Sum`
 suggests `Channeled Energy: Convert To Integers`; raw `Text` into a grid
-operation suggests the split-then-convert pair.
+operation suggests `Channeled Energy: Convert To Grid`, which takes the text
+as it is.
+
+**Expression intelligence** — the mistakes a hand used to another language
+makes inside a lambda are named, with the Domain spelling:
+
+- operators Domain spells differently are refused by the lexer with the
+  replacement: `==` (equality is a single `=`), `!=` and `<>` (write
+  `ikke a = b`), `&&` (`and`), `||` (`or`) and `!` (`ikke`):
+
+  ```
+  "==" is not an operator in Domain; equality is a single "=": a = b
+  ```
+
+- an **unknown function** gets one targeted hint instead of a list of every
+  builtin: a function that takes a function (`map`, `filter`, `fold`, `any`,
+  `sortby`, …) points at [pipeline bodies](expressions.md#pipeline-bodies--a-using-that-needs-a-primitive),
+  since no builtin takes a lambda; a name another language uses for a builtin
+  Domain spells differently is translated (`len` → `length`, `str` →
+  `totext`, `join` → `textjoin`, `count` → `countof`/`occurrences`, `dist` →
+  `sqdist`, `hash` → `md5`, …); anything else gets the nearest builtin names
+  by edit distance (`neigbors8` → "did you mean neighbors8?");
+- an **argument written as an expression** where a value belongs —
+  `Seed: tuple(50, 0)`, `Seed: 2 * n` — says to write a lambda
+  (`Seed: (x) -> …`) rather than reporting the token the parser stopped at.
 
 ## The linter
 

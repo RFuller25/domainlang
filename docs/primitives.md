@@ -31,7 +31,7 @@ is, and the classes are what a reader is choosing between.
 | [ref-transforms-grid.md](ref-transforms-grid.md) | `Cursed Technique` over `Grid`, `Sparse` and `Map`: cells, cropping, rotation, entries |
 | [ref-coercions.md](ref-coercions.md) | `Channeled Energy` — changing a value's type |
 | [ref-reductions.md](ref-reductions.md) | `Maximum Technique` — many values to one, including the channel consumers |
-| [ref-expansions.md](ref-expansions.md) | `Domain Expansion` — named algorithms the optimizer may substitute |
+| [ref-expansions.md](ref-expansions.md) | `Domain Expansion` — named algorithms the optimizer may substitute: sorts, searches, graph algorithms and exact solvers |
 | [ref-structure.md](ref-structure.md) | `Reverse Cursed Technique`, and the statements documented in [language.md](language.md) |
 
 Every primitive is also in the site's **primitive index**, which is filterable

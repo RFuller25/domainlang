@@ -126,6 +126,10 @@ Reveal: stdout
 space-separated words in any order: `bold`, `dim`, `underline`, `reverse`, a
 colour, and `on <colour>` for the background.
 
+| Builtin | Type | Meaning |
+|---|---|---|
+| `style(v, spec)` | `View × Text -> View` | `v` drawn with the style `spec` names: any of `bold`, `dim`, `underline`, `reverse`, a colour, `on <colour>`. Never changes the layout. |
+
 The colours are `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`,
 `white`, and each with a `bright-` prefix — the sixteen every terminal has, so
 a program names a colour and gets the reader's own palette rather than a guess
@@ -272,6 +276,10 @@ Width is counted in **runes**, matching `length` on `Text`.
 `tojson(v)` writes a value as JSON. It is here rather than on a page of its own
 because it is the same idea as the rest of this one: a value described in a
 form something else can read.
+
+| Builtin | Type | Meaning |
+|---|---|---|
+| `tojson(v)` | `T -> Text` | `v` as compact JSON: lists, tuples and sets as arrays, records as objects in field order, maps as objects with their keys rendered as text and sorted. **Error** for a value with no JSON form (a grid, a graph, an infinite float). |
 
 ```domain run
 Cursed Energy: stdin

@@ -41,6 +41,17 @@ they exist in both repos; always run them from DEV.
 - The editor's background analysis and the program runner share package-level
   front-end state; take `frontEndMu` around lex/parse/resolve on the event loop.
 
+## The solve package (`solve/`)
+
+The solver expansions (Solve Linear System, Extrapolate, Polygon Area, Minimum
+Cut, Largest Clique, Longest Path, Compress Coordinates) and `mapranges` are
+written **once**, in `solve/`. The interpreter calls the exported wrappers in
+`source.go`; the code generator splices the files themselves into compiled
+programs (`solve.Decls`, `codegen/solvegen.go`). So in the spliced files:
+standard library only, every top-level name prefixed `dm`, and any new file
+added to the `//go:embed` line and to `TestDeclsParse`. Emitters convert values
+in and out and nothing more — never re-implement an algorithm in `codegen/`.
+
 ## The tidy package (`tidy/`)
 
 The editor applies it on `ctrl+s`, and `domain tidy` applies it to files.

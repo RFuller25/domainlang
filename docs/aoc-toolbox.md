@@ -25,7 +25,7 @@ with oracle tests pinning identical output ([compiler.md](compiler.md)).
 | `parseLines(raw)` | prelude `Shikigami: Lines`, or `Cursed Technique: Split Text by "\n"` |
 | `parseBlocks(raw)` | prelude `Shikigami: Blocks` (split on `"\n\n"`, then each on `"\n"`) |
 | `parseInts(line)` | prim `Cursed Technique: Extract Integers` — Text or per-line |
-| `parseGrid(raw)` | `Channeled Energy: Convert To Grid` (chars) or prelude `Digit Grid` |
+| `parseGrid(raw)` | `Channeled Energy: Convert To Grid` straight from the raw text (chars), or prelude `Digit Grid` |
 | `splitOn(line, sep)` | `Cursed Technique: Split Text by "sep"` / `Split Each by "sep"` |
 | `atoi(s)` | expr `toint(s)`; whole lists via `Channeled Energy: Convert To Integers` |
 | `[]T{}` / an empty accumulator | expr `emptylist(v)` — `v` is a type witness, like `emptyset`/`emptymap` |
@@ -60,6 +60,7 @@ Points are `(Int, Int)` tuples of `(row, col)` — the grid coordinate system.
 | `Grid.Rotate/Flip` | prim `Rotate Grid` / `Flip Grid` |
 | `Transpose(rows)` | prim `Transpose` — a `Grid<T>` or a `List<List<T>>`, so no `Convert To Grid` detour |
 | `Grid.Neighbors8(p)` | expr `neighbors8(g, r, c)` |
+| `count(g.Neighbors8(p), '#')` | expr `countneighbors8(g, r, c, "#")`; the values themselves are `neighborvals8(g, r, c)`. Both take a `Sparse` plane too. |
 | `Grid.Find(target)` | prim `Cursed Technique: Find Cells` + `Using:` predicate |
 | `Point.Add(o)` | expr `padd(p, q)` |
 | `Point.Manhattan(o)` | expr `manhattan(p, q)` |
@@ -68,6 +69,7 @@ Points are `(Int, Int)` tuples of `(row, col)` — the grid coordinate system.
 | `Point.Sub(o)` | expr `psub(p, q)` |
 | `Point.Scale(n)` | expr `pscale(p, n)` — step n along a direction |
 | `Point.Chebyshev(o)` | expr `chebyshev(p, q)` |
+| 3-D / n-D distance | expr `sqdist(a, b)` (squared Euclidean) and `taxicab(a, b)` — Int lists or Int tuples of any size |
 | `Neighbors(p)` without a grid | expr `around4(p)` / `around8(p)` — no bounds check, for `Sparse<T>` |
 | `Point.RotateRight()` | expr `rotr(p)` — `rotr(up)` is right |
 | `Point.RotateLeft()` | expr `rotl(p)` |
@@ -87,7 +89,7 @@ unknown extent, negative coordinates — use `Sparse<T>`:
 | `len(m)` | expr `cells(g)` |
 | bounding box scan | expr `minrow`/`maxrow`/`mincol`/`maxcol`, or densify |
 | "print the board" | `Channeled Energy: Convert To Grid` (translates to (0,0), default-fills) |
-| neighbor walk on a sparse plane | expr `around4`/`around8` — `neighbors4`/`neighbors8` need a dense Grid |
+| neighbor walk on a sparse plane | expr `around4`/`around8` for positions — `neighbors4`/`neighbors8` need a dense Grid; `countneighbors8(s, r, c, v)` / `neighborvals8` work on a `Sparse` as they are |
 
 See the Sparse section of [data-model.md](data-model.md) and the Game of
 Life / origami / Minesweeper programs in
@@ -147,6 +149,10 @@ optimizer is allowed to substitute.
 | `Dijkstra(start, cost)` | `Domain Expansion: Dijkstra from R C` over a `Grid<Int>` of cell entry costs → `Grid<Int>` min total costs |
 | `Dijkstra` over an **explicit** graph | `Channeled Energy: Convert To Graph` then `Domain Expansion: Dijkstra` `Start:` → `Map<K, Int>` |
 | `Dijkstra` over an **implicit** state space | `Domain Expansion: Explore` `Mode: Cheapest` + `Cost:` — states, not cells |
+| global minimum cut ("cut three wires") | `Domain Expansion: Minimum Cut` — `Mode: Sides`, `Size` or `Edges` |
+| maximum clique (Bron–Kerbosch) | `Domain Expansion: Largest Clique` |
+| longest simple path through a maze | `Domain Expansion: Longest Path` — over a Graph, or a Grid with `Using:`, `Start:`/`Goal:` points and `Mode: Slopes`; corridors contracted first |
+| coordinate compression | `Domain Expansion: Compress Coordinates` — `Mode: Gaps` keeps a cell between neighbouring values |
 | cheapest cost to every state | `Domain Expansion: Explore` `Mode: Costs` → `Map<S, Int>` |
 | weighted edges rather than node weights | a 2-parameter `Cost: (s, t) -> Int` |
 | `FloodFill(grid, start, match)` | `Domain Expansion: Flood Fill from R C` + `Using:` region predicate → `Grid<Int>` 0/1 mask |
@@ -206,6 +212,10 @@ All expression builtins; all compile.
 | `ModPow(base, exp, mod)` | expr `modpow(b, e, m)` |
 | `ModInverse(a, mod)` | expr `modinv(a, m)` |
 | `SolveLinear2x2(...)` | expr `solve2x2(a, b, c, d, e, f)` — exact integer arithmetic; errors instead of returning floats |
+| `GaussianElimination(rows)` | prim `Domain Expansion: Solve Linear System` — any size, exact; an empty list when there is no integer solution |
+| "fewest presses" — the smallest non-negative integer solution of an underdetermined system | `Solve Linear System` with `Mode: Smallest` |
+| `NextInSequence(xs)` (finite differences) | prim `Domain Expansion: Extrapolate` — `Mode: Previous` for the term before, `Index: n` for any term, quadratic growth included |
+| `Shoelace(pts)` / Pick's theorem | prim `Domain Expansion: Polygon Area` — `Mode: Interior` for the enclosed tiles, `Mode: Cells` for a trench and what it encloses |
 
 ## Interval / Range
 
@@ -216,6 +226,7 @@ All expression builtins; all compile.
 | `Range.Contains(x)` | lambda: `(r) -> r.lo <= x and x <= r.hi` |
 | `Range.Overlaps(o)` | lambda: `(a, b) -> a.lo <= b.hi and b.lo <= a.hi` |
 | `MergeRanges(rs)` | prim `Maximum Technique: Merge Ranges` — sorts and coalesces overlapping/adjacent inclusive ranges |
+| `MapRanges(rs, rules)` — split ranges through `[dst, src, len]` maps | expr `mapranges(ranges, rules)`, the step of a `Fold` over the rule blocks |
 
 ## Combinatorics
 
@@ -230,6 +241,7 @@ All expression builtins; all compile.
 | Classic helper | In Domain |
 |---|---|
 | `IsRepeatedPattern(s)` | expr `repeats(s)` |
+| `MD5(s)` | expr `md5(s)` — 32 lowercase hex digits |
 | `CountOccurrences(s, sub)` | expr `occurrences(s, sub)` |
 | `len(s)` | expr `length(s)` — runes |
 | `s[i]` | expr `charat(s, i)` |

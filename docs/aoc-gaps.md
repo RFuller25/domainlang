@@ -42,6 +42,9 @@ Most problems that look recursive are searches over a space of states, and
 | can I reach it / in how many steps | `Explore`, with `Mode: Distances` for the step counts |
 | the cheapest route | `Mode: Cheapest` or `Mode: Costs`, with a `Cost:` lambda |
 | how many ways | `Mode: Tally`, with `Value:` and `Combine:` |
+| the longest route that repeats no node | `Domain Expansion: Longest Path`, over a graph or a maze grid |
+| the fewest edges that split a graph | `Domain Expansion: Minimum Cut` |
+| the largest group all joined to each other | `Domain Expansion: Largest Clique` |
 
 A recurrence along a line — each answer built from the few before it — is a
 `Fold` carrying a map:

@@ -1890,6 +1890,219 @@ Reveal: stdout
 			input: "abc\ndef\nghi",
 		},
 		{
+			// Text straight into Convert To Grid, and the neighbour-value
+			// builtins over it: corners, edges and the middle, 4- and 8-way.
+			name: "grid from text, neighborvals and countneighbors",
+			src: `Cursed Energy: stdin
+Channeled Energy: Convert To Grid
+Cursed Technique: Map Cells
+    Using: (g, r, c) -> countneighbors8(g, r, c, "@") * 100 + countneighbors4(g, r, c, "@") * 10 + length(neighborvals8(g, r, c)) - length(neighborvals4(g, r, c))
+Reveal: stdout
+`,
+			input: "@.@\n@@.\n.@@",
+		},
+		{
+			name: "neighborvals on an Int grid",
+			src: `Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Split Each by ""
+Channeled Energy: Convert Each List to Integers
+Channeled Energy: Convert To Grid
+Cursed Technique: Map Cells
+    Using: (g, r, c) -> sum(neighborvals8(g, r, c)) * 10 + countneighbors4(g, r, c, 9)
+Reveal: stdout
+`,
+			input: "193\n456\n789",
+		},
+		{
+			name: "neighbour builtins on a sparse plane",
+			src: `Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Match Pattern
+    Using: "{int},{int}"
+    Mode: Each
+Channeled Energy: Convert To Sparse Grid
+    Default: 0
+    Mark: 1
+Cursed Technique: Apply
+    Using: (s) -> tuple(countneighbors8(s, 0, 0, 1), countneighbors4(s, 0, 0, 0), neighborvals8(s, -1, -1), neighborvals4(s, 100, 100))
+Reveal: stdout
+`,
+			input: "0,1\n1,1\n-1,-1\n0,0",
+		},
+		{
+			name: "countof over scalars, points and lists",
+			src: `Cursed Energy: stdin
+Cursed Technique: Split Text by ","
+Cursed Technique: Apply
+    Using: (xs) -> tuple(countof(xs, "a"), countof(list(list(1, 2), list(1, 2), list(3)), list(1, 2)), countof(list(point(0, 0), point(0, 1)), point(0, 1)))
+Reveal: stdout
+`,
+			input: "a,b,a,c,a",
+		},
+		{
+			name: "solve linear system, every mode",
+			src: `Cursed Energy: stdin
+Cursed Technique: Split Text by "\n\n"
+Cursed Technique: Split Each by "\n"
+Cursed Technique: Map Each
+    Cursed Technique: Extract Integers
+Channel "ints":
+    Cursed Technique: Take Item 1
+    Domain Expansion: Solve Linear System
+Channel "floats":
+    Cursed Technique: Take Item 0
+    Domain Expansion: Solve Linear System
+        Mode: Float
+Channel "least":
+    Cursed Technique: Take Item 2
+    Domain Expansion: Solve Linear System
+        Mode: Smallest
+Maximum Technique: Combine
+    From: ints, floats, least
+    Using: (a, b, c) -> tuple(a, b, c)
+Reveal: stdout
+`,
+			input: "2 0 1\n0 4 3\n\n94 22 8400\n34 67 5400\n\n1 1 0 0 3\n0 1 1 1 4\n0 0 1 1 3",
+		},
+		{
+			name: "extrapolate next, previous and index",
+			src: `Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Extract Integers
+Channel "next":
+    Cursed Technique: Map Each
+        Domain Expansion: Extrapolate
+Channel "prev":
+    Cursed Technique: Map Each
+        Domain Expansion: Extrapolate
+            Mode: Previous
+Channel "far":
+    Cursed Technique: Map Each
+        Domain Expansion: Extrapolate
+            Index: 1000
+Maximum Technique: Combine
+    From: next, prev, far
+    Using: (a, b, c) -> tuple(a, b, c)
+Reveal: stdout
+`,
+			input: "0 3 6 9 12 15\n1 3 6 10 15 21\n10 13 16 21 30 45\n7",
+		},
+		{
+			name: "polygon area over points and pairs",
+			src: `Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Extract Integers
+Channel "cells":
+    Domain Expansion: Polygon Area
+        Mode: Cells
+Channel "inside":
+    Domain Expansion: Polygon Area
+        Mode: Interior
+Channel "area":
+    Cursed Technique: Map Each
+        Using: (p) -> point(item(p, 0), item(p, 1))
+    Domain Expansion: Polygon Area
+Maximum Technique: Combine
+    From: cells, inside, area
+    Using: (a, b, c) -> tuple(a, b, c)
+Reveal: stdout
+`,
+			input: "0 0\n0 6\n5 6\n5 4\n7 4\n7 6\n9 6\n9 1\n7 1\n7 0\n5 0\n5 2\n2 2\n2 0",
+		},
+		{
+			name: "minimum cut, every mode",
+			src: `Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Split Each by " "
+Channeled Energy: Convert To Graph
+Channel "sides":
+    Domain Expansion: Minimum Cut
+Channel "size":
+    Domain Expansion: Minimum Cut
+        Mode: Size
+Channel "edges":
+    Domain Expansion: Minimum Cut
+        Mode: Edges
+Maximum Technique: Combine
+    From: sides, size, edges
+    Using: (a, b, c) -> tuple(a, b, c)
+Reveal: stdout
+`,
+			input: "a b\nb c\nc a\nc d\nd e\ne f\nf d\na e",
+		},
+		{
+			name: "largest clique and longest path over a graph",
+			src: `Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Split Each by " "
+Channeled Energy: Convert To Graph
+Channel "clique":
+    Domain Expansion: Largest Clique
+Channel "longest":
+    Domain Expansion: Longest Path
+        Start: "a"
+        Goal: "f"
+Channel "none":
+    Domain Expansion: Longest Path
+        Start: "f"
+        Goal: "a"
+Maximum Technique: Combine
+    From: clique, longest, none
+    Using: (a, b, c) -> tuple(a, b, c)
+Reveal: stdout
+`,
+			input: "a b\nb c\nc a\nc d\nd e\ne f\nb d\na c\nd f",
+		},
+		{
+			name: "longest path over a grid, free and slopes",
+			src: `Cursed Energy: stdin
+Channeled Energy: Convert To Grid
+Channel "free":
+    Domain Expansion: Longest Path
+        Using: (c) -> ikke c = "#"
+        Start: (g) -> point(0, 1)
+        Goal: (g) -> point(rows(g) - 1, cols(g) - 2)
+Channel "slopes":
+    Domain Expansion: Longest Path
+        Using: (c) -> ikke c = "#"
+        Start: (g) -> point(0, 1)
+        Goal: (g) -> point(rows(g) - 1, cols(g) - 2)
+        Mode: Slopes
+Maximum Technique: Combine
+    From: free, slopes
+    Using: (a, b) -> tuple(a, b)
+Reveal: stdout
+`,
+			input: "#.#####\n#.....#\n#.#<#.#\n#.....#\n#####.#",
+		},
+		{
+			name: "compress coordinates, mapranges, distances and md5",
+			src: `Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Extract Integers
+Channel "rows":
+    Domain Expansion: Compress Coordinates
+        Mode: Gaps
+Channel "pts":
+    Cursed Technique: Map Each
+        Using: (p) -> point(item(p, 0), item(p, 1))
+    Domain Expansion: Compress Coordinates
+Channel "ints":
+    Cursed Technique: Map Each
+        Using: (p) -> item(p, 2)
+    Domain Expansion: Compress Coordinates
+Channel "misc":
+    Cursed Technique: Apply
+        Using: (ps) -> tuple(sqdist(item(ps, 0), item(ps, 1)), taxicab(item(ps, 0), item(ps, 2)), taxicab(tuple(1, 2), tuple(4, -2)), md5("abcdef609043"), mapranges(list(point(79, 92), point(55, 67)), list(list(50, 98, 2), list(52, 50, 48))), mapranges(list(list(1, 10)), list(list(100, 5, 2))))
+Maximum Technique: Combine
+    From: rows, pts, ints, misc
+    Using: (a, b, c, d) -> tuple(a, b, c, d)
+Reveal: stdout
+`,
+			input: "162,817,812\n57,618,57\n906,360,560\n162,817,812",
+		},
+		{
 			name: "permutations order and count",
 			src: `Cursed Energy: stdin
 Cursed Technique: Split Text by ","

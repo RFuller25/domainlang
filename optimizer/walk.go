@@ -282,7 +282,7 @@ func isTotalIn(e ast.Expr, env typecheck.Env) bool {
 			// answers -1 rather than failing, and the text transforms cannot
 			// fail on any input. mod/divmod/pow/isqrt/factorial/charat/clamp
 			// are deliberately absent: each has a documented error case.
-			"slice", "indexof", "startswith", "endswith", "replace", "trim",
+			"slice", "indexof", "countof", "startswith", "endswith", "replace", "trim",
 			"upper", "lower", "chars", "textjoin", "tuple",
 			// record's field names are literals the typechecker has already
 			// required (recordType), so only its values can fail.

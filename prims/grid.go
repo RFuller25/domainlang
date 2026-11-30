@@ -2,6 +2,7 @@ package prims
 
 import (
 	"fmt"
+	"strings"
 
 	"domain/ast"
 	"domain/ir"
@@ -16,6 +17,7 @@ import (
 // Channeled Energy: Convert To Grid — build a Grid<T>.
 //   List<List<T>> -> Grid<T>   (each inner list a row; must be rectangular)
 //   List<Text>    -> Grid<Text> (each char a cell; rows must be equal length)
+//   Text          -> Grid<Text> (split into lines first, as Split Text by "\n")
 // ---------------------------------------------------------------------------
 
 var convertToGrid = &Primitive{
@@ -35,9 +37,13 @@ var convertToGrid = &Primitive{
 			return gridFromRowsNode(in, elem, pos), nil
 		case in.Equal(ir.List(ir.Text())):
 			return gridFromTextNode(in, pos), nil
+		case in.Equal(ir.Text()):
+			// The whole input, as it arrives: every grid puzzle used to open
+			// with a Split Text by "\n" that said nothing the shape did not.
+			return gridFromLinesNode(pos), nil
 		default:
 			return nil, &ResolveError{Pos: pos,
-				Msg: fmt.Sprintf("Convert To Grid expects List<List<T>>, List<Text>, or Sparse<T>, got %s", in)}
+				Msg: fmt.Sprintf("Convert To Grid expects Text, List<List<T>>, List<Text>, or Sparse<T>, got %s", in)}
 		}
 	},
 }
@@ -84,6 +90,31 @@ func gridFromTextNode(in *ir.Type, pos token.Position) *ir.Node {
 				rows[i] = cells
 			}
 			return buildGrid(rows, pos, func(cell ir.Value) (ir.Value, error) { return cell, nil })
+		},
+	}
+}
+
+// gridFromLinesNode is gridFromTextNode on Text not yet split into lines. It
+// splits exactly as Split Text by "\n" does, so the two spellings agree.
+func gridFromLinesNode(pos token.Position) *ir.Node {
+	chars := gridFromTextNode(ir.List(ir.Text()), pos)
+	return &ir.Node{
+		Prim:    "Convert To Grid",
+		In:      ir.Text(),
+		Out:     ir.Grid(ir.Text()),
+		Display: "Convert To Grid (lines of chars)",
+		Pos:     pos,
+		Eval: func(ctx *ir.Context, v ir.Value) (ir.Value, error) {
+			s, ok := v.(string)
+			if !ok {
+				return nil, runtimeErr("Convert To Grid", pos, "expected Text, got %s", ir.DescribeValue(v))
+			}
+			parts := strings.Split(s, "\n")
+			lines := make([]ir.Value, len(parts))
+			for i, p := range parts {
+				lines[i] = p
+			}
+			return chars.Eval(ctx, lines)
 		},
 	}
 }
