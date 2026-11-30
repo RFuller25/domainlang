@@ -2,13 +2,19 @@
 
 ## Two repositories, one codebase
 
-- **DEV** is `RFuller25/domainlang` — where all work happens.
+- **DEV** is `RFuller25/domain` — where all work happens.
 - **PRD** is `RFuller25/domainlang` — the same tree under another name. It is
   *made from* DEV and is never edited on its own.
 
-They must differ only in the repository path in URLs (`RFuller25/domainlang` vs
+They must differ only in the repository path in URLs (`RFuller25/domain` vs
 `RFuller25/domainlang`: README, `flake.nix`, the docs site, the AoC User-Agent).
 A real difference is a bug — it is how PRD once ended up 92 files behind.
+
+The sync rewrites that path everywhere **except** in the files that are about
+the two repositories — this one and `scripts/sync-prd.sh` — which it copies
+verbatim, so PRD's copy of these notes reads exactly as DEV's. A new file that
+names both repositories must join the `verbatim` list in the script; `check`
+and `sync` refuse until it does.
 
 After changing DEV, bring PRD along:
 

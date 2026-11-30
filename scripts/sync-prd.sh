@@ -8,8 +8,14 @@
 # PRD_DIR defaults to ../domainlang. Run it from the DEV checkout; the Makefile
 # targets `check-prd` and `sync-prd` are the usual way in.
 #
-# The one rewrite is the repository path in URLs, `RFuller25/domainlang` becoming
-# `RFuller25/domainlang`. Nothing else is allowed to differ: if PRD needs a
+# The one rewrite is the repository path in URLs, `RFuller25/domain` becoming
+# `RFuller25/domainlang` — except in the files listed in `verbatim` below,
+# which are *about* the two repositories and name both on purpose. Rewriting
+# them turned PRD's CLAUDE.md into "DEV is domainlang, PRD is domainlang" and
+# this script's own pattern into one that matches nothing; they are copied
+# byte for byte. Any other file that names both repositories is refused,
+# since the rewrite would garble it the same way: add it to `verbatim`.
+# Nothing else is allowed to differ: if PRD needs a
 # change, make it in DEV first (it has no business being PRD-only), then sync.
 # That is also why `sync` refuses a PRD with uncommitted changes — they would
 # be overwritten — and why it lists every PRD file it is about to overwrite
@@ -30,12 +36,39 @@ prd=$(cd "${2:-$dev/../domainlang}" 2>/dev/null && pwd) || {
 
 # The URL rewrite, byte-safe: some tracked files (docs/render.js) are not text
 # as far as sed is concerned. perl is on every machine that has git.
-to_prd() { perl -pe 's#RFuller25/domainlang(?!lang)#RFuller25/domainlang#g' "$1"; }
+verbatim=(CLAUDE.md scripts/sync-prd.sh)
+
+is_verbatim() {
+	local v
+	for v in "${verbatim[@]}"; do [ "$1" = "$v" ] && return 0; done
+	return 1
+}
+
+to_prd() {
+	if is_verbatim "${1#"$dev"/}"; then
+		cat "$1"
+	else
+		perl -pe 's#RFuller25/domain(?!lang)#RFuller25/domainlang#g' "$1"
+	fi
+}
 
 differs() { ! cmp -s <(to_prd "$dev/$1") "$prd/$1"; }
 
 cd "$dev"
 mapfile -t dev_files < <(git ls-files)
+
+# A file that names both repositories describes the pair; the URL rewrite
+# would make it name PRD twice. Only the verbatim files may.
+garbled=()
+for f in $(git grep -lI 'RFuller25/domainlang' -- . || true); do
+	if ! is_verbatim "$f" && git grep -qP 'RFuller25/domain(?!lang)' -- "$f"; then garbled+=("$f"); fi
+done
+if [ ${#garbled[@]} -gt 0 ]; then
+	echo "sync-prd: these name both repositories, so the rewrite would garble them;" >&2
+	echo "          add them to \`verbatim\` in scripts/sync-prd.sh:" >&2
+	printf '  %s\n' "${garbled[@]}" >&2
+	exit 2
+fi
 cd "$prd"
 mapfile -t prd_files < <(git ls-files)
 
