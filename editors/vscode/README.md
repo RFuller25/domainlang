@@ -22,6 +22,10 @@ the Python grammar rather than coloured as Domain.
 - completion for primitives, arguments and builtins
 - quick fixes for the mistakes the diagnostics engine can repair
 
+**A file icon** for `.domain` files in the explorer and on tabs. It shows
+under any file icon theme that has no icon of its own for Domain, which
+includes the default (Seti), from VS Code 1.79 onwards.
+
 ## Requirements
 
 The `domain` binary must be on your `PATH` (or set `domain.server.path`).

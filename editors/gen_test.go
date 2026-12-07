@@ -178,6 +178,10 @@ func TestExtensionManifestIsCoherent(t *testing.T) {
 				ID            string   `json:"id"`
 				Extensions    []string `json:"extensions"`
 				Configuration string   `json:"configuration"`
+				Icon          struct {
+					Light string `json:"light"`
+					Dark  string `json:"dark"`
+				} `json:"icon"`
 			} `json:"languages"`
 			Grammars []struct {
 				Language  string `json:"language"`
@@ -194,7 +198,11 @@ func TestExtensionManifestIsCoherent(t *testing.T) {
 	// that is what the installer ships, and a file present on disk but left
 	// out of the embed directive installs an extension that cannot load.
 	embedded := editors.VSCode()
-	for _, rel := range []string{pkg.Main, pkg.Contributes.Languages[0].Configuration, g.Path} {
+	lang := pkg.Contributes.Languages[0]
+	if lang.Icon.Light == "" || lang.Icon.Dark == "" {
+		t.Errorf(".domain files have no icon: language icon = %+v", lang.Icon)
+	}
+	for _, rel := range []string{pkg.Main, lang.Configuration, g.Path, lang.Icon.Light, lang.Icon.Dark} {
 		name := strings.TrimPrefix(rel, "./")
 		if _, err := fs.Stat(embedded, name); err != nil {
 			t.Errorf("package.json points at %s, which is not embedded: %v", rel, err)
@@ -214,7 +222,7 @@ func TestExtensionManifestIsCoherent(t *testing.T) {
 func TestEmbeddedExtensionIsComplete(t *testing.T) {
 	for _, want := range []string{
 		"package.json", "extension.js", "language-configuration.json",
-		"syntaxes/domain.tmLanguage.json", "README.md",
+		"syntaxes/domain.tmLanguage.json", "README.md", "icons/domain.svg",
 	} {
 		if _, err := fs.Stat(editors.VSCode(), want); err != nil {
 			t.Errorf("%s is not embedded: %v", want, err)

@@ -19,12 +19,12 @@ import (
 )
 
 // vscodeFS holds the VS Code extension: the manifest, the language
-// configuration, the CommonJS client for `domain lsp`, and the TextMate
-// grammar. node_modules is deliberately absent — the extension declares
-// `vscode-languageclient` as a dependency, and the installer says when it
-// needs fetching.
+// configuration, the CommonJS client for `domain lsp`, the TextMate grammar
+// and the `.domain` file icon. node_modules is deliberately absent — the
+// extension declares `vscode-languageclient` as a dependency, and the
+// installer says when it needs fetching.
 //
-//go:embed vscode/package.json vscode/extension.js vscode/language-configuration.json vscode/syntaxes/domain.tmLanguage.json vscode/README.md
+//go:embed vscode/package.json vscode/extension.js vscode/language-configuration.json vscode/syntaxes/domain.tmLanguage.json vscode/README.md vscode/icons/domain.svg
 var vscodeFS embed.FS
 
 // VSCode is the extension's file tree, rooted at the extension directory (so
