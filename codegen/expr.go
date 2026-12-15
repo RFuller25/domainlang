@@ -395,7 +395,7 @@ func (g *gen) compileCall(x *ast.CallExpr, env exprEnv) (string, *ir.Type) {
 		return fn + "(" + args[0] + ")", elem
 
 	// -- View: the render tree (see codegen/viewgen.go) ------------------------
-	case "text", "blank", "style", "stack", "beside", "box", "margin", "align", "fit", "draw":
+	case "text", "blank", "stack", "beside", "box", "margin", "align", "fit", "draw":
 		return g.compileViewCall(name, args, types)
 
 	case "length":
@@ -1682,8 +1682,6 @@ func (g *gen) compileViewCall(name string, args []string, types []*ir.Type) (str
 		return "dmViewText(" + rendered + ")", view
 	case "blank":
 		return "dmViewBlank()", view
-	case "style":
-		return "dmViewStyled(" + args[0] + ", " + args[1] + ")", view
 	case "stack":
 		return "dmViewStack(" + strings.Join(args, ", ") + ")", view
 	case "beside":
@@ -1751,7 +1749,7 @@ func (g *gen) compileDraw(arg string, t *ir.Type) (string, *ir.Type) {
 		return fn + "(" + arg + ")", view
 	case ir.KSparse:
 		if t.Elem != nil && t.Elem.Kind == ir.KView {
-			fn := g.drawHelper("SparseStyled", t, func(goT string) string {
+			fn := g.drawHelper("SparseViews", t, func(goT string) string {
 				return `func %s(b ` + goT + `) dmView {
 	if len(b.cells) == 0 {
 		return dmViewBlank()

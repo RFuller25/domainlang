@@ -253,9 +253,9 @@ var Builtins = []string{
 	"hascycle", "undirected", "mergegraphs", "weightsum",
 	// View: the render tree. A program that is describing a picture rather
 	// than computing an answer builds one of these, and it is opaque — no
-	// arithmetic, no ordering, no equality — so that `length` of something
-	// styled cannot be asked.
-	"text", "blank", "style", "stack", "beside", "box", "margin", "align",
+	// arithmetic, no ordering, no equality — so that `length` of a picture
+	// cannot be asked.
+	"text", "blank", "stack", "beside", "box", "margin", "align",
 	"fit", "draw",
 	// A seeded stream.
 	"random", "randomf", "pick",
@@ -275,12 +275,12 @@ var builtinArity = map[string]int{
 	"min": -1, "max": -1, // 1 = list reduction, 2 = scalar form
 	"contains": 2, "get": 2, "at": 3,
 	// View
-	"text": 1, "blank": 0, "style": 2, "stack": -1, "beside": -1,
+	"text": 1, "blank": 0, "stack": -1, "beside": -1,
 	"box": 1, "margin": 3, "align": 4, "fit": 3, "draw": 1,
 	// randomness
 	"random": 1, "randomf": 0, "pick": 1,
 	"tojson": 1,
-	"mod": 2, "divmod": 2, "clamp": 3,
+	"mod":    2, "divmod": 2, "clamp": 3,
 	// heterogeneous tuple construction
 	"tuple": -1, // variadic, >= 2
 	// text (the rest of the text builtins are in package builtins)
@@ -439,14 +439,6 @@ func callType(x *ast.CallExpr, env Env) (*ir.Type, error) {
 		}
 		return ir.View(), nil
 	case "blank":
-		return ir.View(), nil
-	case "style":
-		if err := needView(0); err != nil {
-			return nil, err
-		}
-		if args[1] == nil || args[1].Kind != ir.KText {
-			return nil, fmt.Errorf("%s: style()'s second argument is the style, as Text (e.g. \"bold red\"), got %s", x.Pos, args[1])
-		}
 		return ir.View(), nil
 	case "stack", "beside":
 		for i := range args {

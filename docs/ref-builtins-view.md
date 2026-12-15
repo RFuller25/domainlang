@@ -24,10 +24,7 @@ Reveal: stdout
 ```
 
 A View is **opaque**. It has no length, no ordering, and no equality: those are
-questions about a value, and a View is a description of one. That is the whole
-reason it is a type rather than styled `Text` — with styling spliced into a
-string, `length` counts escape bytes and every layout decision is made against
-a value that lies about its own size.
+questions about a value, and a View is a description of one.
 
 ```domain
 Using: (w) -> text(w) = text(w)     # refused: a View cannot be compared
@@ -120,54 +117,6 @@ Reveal: stdout
 └────────┘
 ```
 
-## Styling
-
-`style(v, spec)` applies a style to everything inside a panel. The spec is
-space-separated words in any order: `bold`, `dim`, `underline`, `reverse`, a
-colour, and `on <colour>` for the background.
-
-| Builtin | Type | Meaning |
-|---|---|---|
-| `style(v, spec)` | `View × Text -> View` | `v` drawn with the style `spec` names: any of `bold`, `dim`, `underline`, `reverse`, a colour, `on <colour>`. Never changes the layout. |
-
-The colours are `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`,
-`white`, and each with a `bright-` prefix — the sixteen every terminal has, so
-a program names a colour and gets the reader's own palette rather than a guess
-at it.
-
-**Styling never changes geometry.** Layout is computed once, and styling only
-decides how a run of text is drawn.
-
-```domain run
-Cursed Energy: stdin
-Cursed Technique: Apply
-    Using: (t) -> beside(style(text("ab"), "bold red on blue"), text("|"))
-Reveal: stdout
-```
-```input
-```
-```output
-ab|
-```
-
-Styles compose outside in, and an inner one wins:
-
-```domain run
-Cursed Energy: stdin
-Cursed Technique: Apply
-    Using: (t) -> style(stack(text("outer"), style(text("inner"), "green")), "red bold")
-Reveal: stdout
-```
-```input
-```
-```output
-outer
-inner
-```
-
-A misspelled style word is refused rather than ignored: a colour that silently
-did nothing is a bug found by squinting at a screenshot.
-
 ## Drawing a board
 
 `draw` renders a whole board. It takes no per-cell function — the expression
@@ -219,20 +168,20 @@ two
 └───┘
 ```
 
-## Colouring a board
+## A board of Views
 
-`draw`'s cells may be `View`s instead of plain values — built with `style`,
-in the same `Map Cells` that built the glyphs above — and it colours each one
-rather than flattening it to plain text. `Grid<View>`, `Sparse<View>` and
-`List<List<View>>` all work; a flat `List<View>` is the styled twin of a
-`List<Text>` of already-rendered lines, one View per whole row.
+`draw`'s cells may be `View`s instead of plain values, built in the same
+`Map Cells` that built the glyphs above, and it lays each one out in its place.
+`Grid<View>`, `Sparse<View>` and `List<List<View>>` all work; a flat
+`List<View>` is the twin of a `List<Text>` of already-rendered lines, one View
+per whole row.
 
 ```domain run
 Cursed Energy: stdin
 Cursed Technique: Split Text by "\n"
 Channeled Energy: Convert To Grid
 Cursed Technique: Map Cells
-    Using: (c) -> if c = "#" then style(text("█"), "red") else text("·")
+    Using: (c) -> if c = "#" then text("█") else text("·")
 Cursed Technique: Apply
     Using: (g) -> box(draw(g))
 Reveal: stdout
@@ -250,17 +199,11 @@ Reveal: stdout
 └────┘
 ```
 
-`Reveal` never shows the colour — it writes a View with no styling at all,
-the same rule the next section covers — so this prints exactly what the
-unstyled example above does, since layout — where every character lands —
-never depends on style.
-
 ## How a View prints
 
-`Reveal` writes the picture with **no styling at all**, and trims the trailing
-spaces from every line. Both are for the same reason: what goes to a pipe is
-what a test diffs, and a picture carrying escape codes — or invisible trailing
-whitespace an editor might strip — would be a different string for reasons
+`Reveal` writes the picture as plain text, and trims the trailing spaces from
+every line: what goes to a pipe is what a test diffs, and invisible trailing
+whitespace an editor might strip would make a different string for reasons
 that have nothing to do with the program.
 
 Width is counted in **runes**, matching `length` on `Text`.

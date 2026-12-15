@@ -284,20 +284,6 @@ func evalCall(x *ast.CallExpr, env Env, types typecheck.Env) (ir.Value, error) {
 		return ir.TextView(ir.FormatValue(args[0])), nil
 	case "blank":
 		return ir.BlankView(), nil
-	case "style":
-		v, ok := args[0].(*ir.ViewValue)
-		if !ok {
-			return fail("style() takes a View, got %s", ir.DescribeValue(args[0]))
-		}
-		spec, ok := args[1].(string)
-		if !ok {
-			return fail("style() takes the style as Text, got %s", ir.DescribeValue(args[1]))
-		}
-		st, err := ir.ParseViewStyle(spec)
-		if err != nil {
-			return fail("style(): %v", err)
-		}
-		return ir.StyledView(v, st), nil
 	case "stack", "beside":
 		kids := make([]*ir.ViewValue, len(args))
 		for i, a := range args {

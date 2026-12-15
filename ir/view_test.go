@@ -112,67 +112,12 @@ func TestViewAlignNeverClips(t *testing.T) {
 	}
 }
 
-// Styling must not change geometry: that is what lets a replayed frame and a
-// played one be the same picture.
-func TestStyleDoesNotChangeLayout(t *testing.T) {
-	bare := BesideView(TextView("ab"), TextView("|"))
-	styled := BesideView(StyledView(TextView("ab"), ViewStyle{Bold: true, FG: "red"}), TextView("|"))
-	if plain(t, bare) != plain(t, styled) {
-		t.Errorf("styled %q differs from bare %q", plain(t, styled), plain(t, bare))
-	}
-	b := LayoutView(styled)
-	if b.W != 3 {
-		t.Errorf("width = %d, want 3", b.W)
-	}
-}
-
-// A style applies to everything inside it, and an inner style wins.
-func TestStyleMergesOutsideIn(t *testing.T) {
-	v := StyledView(
-		StackView(TextView("a"), StyledView(TextView("b"), ViewStyle{FG: "green"})),
-		ViewStyle{FG: "red", Bold: true})
-	b := LayoutView(v)
-	if len(b.Lines) != 2 {
-		t.Fatalf("got %d lines, want 2", len(b.Lines))
-	}
-	if st := b.Lines[0][0].Style; st.FG != "red" || !st.Bold {
-		t.Errorf("outer line style = %+v, want red bold", st)
-	}
-	if st := b.Lines[1][0].Style; st.FG != "green" || !st.Bold {
-		t.Errorf("inner line style = %+v, want green (inherited bold)", st)
-	}
-}
-
 // Trailing spaces are trimmed: invisible on a terminal, poisonous in a golden
 // file that an editor might strip.
 func TestPlainRenderTrimsTrailingSpace(t *testing.T) {
 	got := plain(t, StackView(TextView("aaaa"), TextView("b")))
 	if got != "aaaa\nb" {
 		t.Errorf("got %q, want no trailing padding", got)
-	}
-}
-
-func TestParseViewStyle(t *testing.T) {
-	st, err := ParseViewStyle("bold red on blue underline")
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	want := ViewStyle{FG: "red", BG: "blue", Bold: true, Underline: true}
-	if st != want {
-		t.Errorf("got %+v, want %+v", st, want)
-	}
-	if st, err := ParseViewStyle(""); err != nil || st != (ViewStyle{}) {
-		t.Errorf("empty spec = %+v, %v; want the zero style", st, err)
-	}
-}
-
-// A misspelled colour that silently did nothing is a bug found by squinting
-// at a screenshot, so it is refused by name.
-func TestParseViewStyleRefusesUnknownWords(t *testing.T) {
-	for _, spec := range []string{"reddish", "on", "on chartreuse", "bold puce"} {
-		if _, err := ParseViewStyle(spec); err == nil {
-			t.Errorf("ParseViewStyle(%q) was accepted", spec)
-		}
 	}
 }
 

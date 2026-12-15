@@ -222,9 +222,8 @@ func builtinEntries(pages []docPage) []docEntry {
 			}
 		}
 	}
-	// A few builtins are documented in prose rather than in a table row —
-	// `style(v, spec)` opens a paragraph, `pending` has a heading. Their entry
-	// is that paragraph, so no builtin the type checker knows goes unanswered.
+	// A builtin documented in prose rather than in a table row has that
+	// paragraph as its entry, so no builtin the type checker knows goes unanswered.
 	for _, name := range typecheck.Builtins {
 		if seen[name] {
 			continue

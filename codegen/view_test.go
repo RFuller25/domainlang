@@ -34,13 +34,11 @@ func TestViewMatchesInterpreter(t *testing.T) {
 		{"align right", `beside(align(text("ab"), 6, 1, "right"), text("|"))`, "1"},
 		{"align never clips", `align(text("abcdef"), 2, 1, "center")`, "1"},
 		{"fit", `fit(text("abc"), 2, 1)`, "1"},
-		{"style does not move anything", `beside(style(text("ab"), "bold red on blue"), text("|"))`, "1"},
-		{"nested style", `style(stack(text("a"), style(text("b"), "green")), "red bold")`, "1"},
 		{"multi-line text", `box(text("ab\ncdef\ng"))`, "1"},
 		{"empty stack", `box(stack())`, "1"},
 		{"empty beside", `box(beside())`, "1"},
 		{"a panel of everything", `box(margin(stack(
-			style(text("TITLE"), "bold underline"),
+			text("TITLE"),
 			beside(text("left "), box(text(sum(xs))), text(" right")),
 			align(text("end"), 20, 1, "center")), 1, 1))`, "7,8,9"},
 	}
