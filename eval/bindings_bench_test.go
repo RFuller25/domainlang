@@ -16,8 +16,7 @@ import (
 // so this is the floor a stage pays for merely being inside a `Consider`
 // scope — not the cost of using it.
 //
-// The numbers are load-bearing for the global-variables design
-// (docs/superpowers/specs/2026-08-19-global-variables-design.md §2.1): globals
+// The numbers are load-bearing for the global-variables design: globals
 // are program-scoped, so "in scope" would mean *all of them, in every lambda*.
 // The measured growth here is why they are resolved to slot indices at compile
 // time and never enter an Env at all. Keep this benchmark green with that

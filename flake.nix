@@ -41,14 +41,12 @@
                 (fs.maybeMissing ./testdata)
                 (fs.maybeMissing ./codegen/testdata)
                 (fs.maybeMissing ./docs/testdata)
-                (fs.maybeMissing ./docs/superpowers)
                 (fs.maybeMissing ./diag/testdata)
                 # The programs the docs and README point at. The binary embeds
                 # none of them (the playground's gallery is docs/gallery.json),
                 # and their .expected files exist only for the tests.
                 (fs.maybeMissing ./examples)
                 (fs.maybeMissing ./challenges)
-                (fs.maybeMissing ./bloat_findings.md)
               ]);
             };
 

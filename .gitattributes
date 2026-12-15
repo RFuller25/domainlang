@@ -7,9 +7,7 @@
 # `*_test.go` and the testdata directories are a deliberate trade: a download
 # cannot run `go test`. Clone the repository for that.
 /selfhost          export-ignore
-/docs/superpowers  export-ignore
 /bench             export-ignore
 testdata           export-ignore
 *_test.go          export-ignore
 *.expected         export-ignore
-/bloat_findings.md export-ignore

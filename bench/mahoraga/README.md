@@ -153,7 +153,7 @@ easier thing to see.
 
 ## What the search finds
 
-See `docs/superpowers/specs/2026-08-12-mahoraga-design.md` for the design and
+See `docs/mahoraga.md` for how the search works and
 `docs/cli.md` for the catalogue. The short version of what this suite
 established:
 

@@ -128,7 +128,7 @@ nix run github:RFuller25/domainlang#domain-lite -- day1.domain < input.txt
 ```
 
 The flake builds from a filtered source, and `.gitattributes` leaves tests,
-`testdata`, `*.expected`, `selfhost/`, `bench/` and `docs/superpowers/` out of
+`testdata`, `*.expected`, `selfhost/` and `bench/` out of
 GitHub's archive downloads — which is what `nix run github:…` and flake inputs
 fetch. A download therefore builds and runs `domain` but has no test suite
 and no benchmarks; clone the repository to run `go test ./...`.

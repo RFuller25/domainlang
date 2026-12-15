@@ -26,8 +26,7 @@ const streamMaxIterations = 1_000_000_000
 //
 // This is the fix for the AoC 2017 day 15 "dueling generators" idiom: a
 // `Channel` unfolding tens of millions of raw values, filtering most of
-// them out, then taking a fixed number of what's left. See
-// docs/superpowers/specs/2026-08-12-lazy-unfold-fusion-design.md.
+// them out, then taking a fixed number of what's left.
 //
 // Unlike the other length-changing passes, this one also runs inside
 // `Channel` bodies — that's where day 15's chains actually live. It's safe

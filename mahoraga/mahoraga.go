@@ -7,8 +7,7 @@
 // file. Those are not weaker optimizations. They are answers to a question the
 // general optimizer is not permitted to ask.
 //
-// The design is in docs/superpowers/specs/2026-08-12-mahoraga-design.md. Three
-// properties from it shape every type here:
+// Three properties of the design shape every type here:
 //
 //   - **The expected output never reaches anything that generates code.** It
 //     lives behind Oracle, which takes bytes and returns a bool. The search
