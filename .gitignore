@@ -1,0 +1,111 @@
+# If you prefer the allow list template instead of the deny list, see community template:
+# https://github.com/github/gitignore/blob/main/community/Golang/Go.AllowList.gitignore
+#
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with `go test -c`
+*.test
+
+# Code coverage profiles and other test artifacts.
+#
+# These are anchored to the repo root, and that is not fussiness. The
+# unanchored `coverage.*` that used to be here matched cmd/domain/coverage.go —
+# the implementation of `domain expansion: coverage` — so `git add` skipped it
+# in silence, the file lived on in every working tree that created it, and the
+# break only surfaced when someone built from a source tarball: `undefined:
+# parseCoverageArgs`. A pattern for build output should never be able to
+# swallow a source file, so it names the files the tools actually write.
+/coverage.out
+/coverage.html
+/coverage.txt
+/profile.cov
+*.coverprofile
+*.out
+
+# Dependency directories. This repository never commits a vendor tree: the Nix
+# package vendors in its own derivation (`vendorHash` in flake.nix) and
+# buildGoModule refuses a source that already has one. A `vendor/` left behind
+# by a local `go mod vendor` — or by one that was interrupted, which leaves the
+# directory there and empty, where `git status` cannot even show it — is
+# therefore never wanted in a source tarball or a `nix build` copy of this
+# tree. It also stops repo_files_test.go's untracked-Go-file check from
+# drowning in vendored sources.
+/vendor/
+
+# Go workspace file
+go.work
+go.work.sum
+
+# env file
+.env
+
+# Editor/IDE
+# .idea/
+# .vscode/
+
+# Nix build outputs
+result
+result-*
+
+# VS Code extension build artifacts
+editors/vscode/node_modules/
+editors/vscode/*.vsix
+editors/vscode/package-lock.json
+
+# the compiler itself, built at the repo root per docs/wasm/build.sh
+# ("go build -o domain ./cmd/domain") and the README
+/domain
+/domain-wasm
+
+# stray domain-build default outputs (built at repo root per the README/
+# examples/challenges instructions, e.g. `domain build challenges/02_two_sum.domain -o two_sum`)
+/day1
+/day4
+/day5
+/day8
+/day8_full
+/aoc2020_day1_part2
+/all_pairs_count
+/bindiag
+/common_letters
+/dijkstra
+/enumerate_dot
+/fixed_point
+/fold_hash
+/gear_ratios
+/grade_points
+/life
+/max_by
+/modpow_sum
+/part1
+/regions
+/s5g
+/s5h
+/sort_by
+/two_sum
+/union_count
+/window_max
+
+# The mahoraga benchmark suite's own output: one adapted binary and one recipe
+# per program per side of an A/B, written by bench/mahoraga/run_ab.sh. The
+# programs, the inputs and the expected answers are committed; what a search
+# produced on one machine on one afternoon is not.
+/bench/mahoraga/before/
+/bench/mahoraga/after/
+/bench/mahoraga/out/
+/bench/mahoraga/fixed/
+/bench/mahoraga/after2/
+
+# Advent of Code inputs fetched by the editor (`alt+c`). They are personal —
+# the site hands each account a different file and asks that they not be
+# republished — so a puzzle input that lands beside a scratch program in this
+# tree is not something to commit. The committed inputs under challenges/ and
+# bench/ are the repository's own and are not named this way.
+aoc-*.input
+aoc-*.example
+/cmd/domain/domain
