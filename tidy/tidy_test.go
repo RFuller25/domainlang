@@ -35,7 +35,7 @@ func run(t *testing.T, src, input string) string {
 		t.Fatalf("resolve: %v\n%s", err, src)
 	}
 	var out bytes.Buffer
-	if _, err := interp.RunScoped(pipe, &ir.Context{Stdout: &out, BaseDir: dir}); err != nil {
+	if _, err := interp.Run(pipe, &ir.Context{Stdout: &out, BaseDir: dir}); err != nil {
 		t.Fatalf("run: %v\n%s", err, src)
 	}
 	return out.String()
@@ -496,7 +496,7 @@ func TestCorpus(t *testing.T) {
 			return nil
 		}
 		var out bytes.Buffer
-		if _, err := interp.RunScoped(u.pipe, &ir.Context{Stdout: &out, BaseDir: filepath.Dir(p)}); err != nil {
+		if _, err := interp.Run(u.pipe, &ir.Context{Stdout: &out, BaseDir: filepath.Dir(p)}); err != nil {
 			t.Errorf("%s: %v", p, err)
 			return nil
 		}
@@ -870,7 +870,7 @@ func TestVowsBeforeAFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, runErr := interp.RunScoped(u.pipe, &ir.Context{Stdout: &bytes.Buffer{}, BaseDir: dir})
+	_, runErr := interp.Run(u.pipe, &ir.Context{Stdout: &bytes.Buffer{}, BaseDir: dir})
 	if runErr == nil || !strings.Contains(runErr.Error(), "vow") {
 		t.Errorf("run error = %v, want the vow", runErr)
 	}

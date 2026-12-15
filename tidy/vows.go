@@ -18,9 +18,6 @@ import (
 	"strings"
 
 	"domain/ast"
-	// A host registers itself from an init; without it RunScoped would run a
-	// game program through the plain interpreter and see nothing.
-	_ "domain/game"
 	"domain/interp"
 	"domain/ir"
 	"domain/lexer"
@@ -279,7 +276,7 @@ func (u *unit) valueAfter(path, baseDir string, target int, trace *ir.Interrupte
 	if err != nil || len(hu.pipe.Nodes) == 0 {
 		return nil, nil, fmt.Errorf("could not isolate the parse")
 	}
-	val, err := interp.RunScoped(hu.pipe, &ir.Context{
+	val, err := interp.Run(hu.pipe, &ir.Context{
 		Stdout: io.Discard, Stderr: io.Discard, BaseDir: baseDir, Trace: trace,
 	})
 	if err != nil {

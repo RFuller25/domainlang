@@ -61,14 +61,11 @@ type primitiveEntry struct {
 func buildGallery(t *testing.T) []galleryProgram {
 	t.Helper()
 	var out []galleryProgram
-	// The three groups the site shows. Games live one directory down and are
-	// fed a **replay script** rather than an input file — a Game Dev program
-	// reads what happened from stdin — so the group carries where its
-	// programs are and what their input is called.
+	// The two groups the site shows, with where their programs are and what
+	// their input is called.
 	for _, group := range []struct{ name, dir, inputExt string }{
 		{"examples", "examples", ".input"},
 		{"challenges", "challenges", ".input"},
-		{"games", filepath.Join("examples", "games"), ".script"},
 	} {
 		paths, err := filepath.Glob(filepath.Join("..", group.dir, "*.domain"))
 		if err != nil {

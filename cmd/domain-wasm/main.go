@@ -29,9 +29,6 @@ import (
 	"strings"
 	"syscall/js"
 
-	// The Game Dev host registers itself; see game/host.go for why a
-	// blank import is what asks for it.
-	_ "domain/game"
 	"domain/interp"
 	"domain/ir"
 	"domain/lexer"
@@ -167,7 +164,7 @@ func run(source, input string, libs map[string]string, optimize, explain bool) (
 		Stdout: &stdout,
 		Stderr: &stderr,
 	}
-	if _, err := interp.RunScoped(pipe, ctx); err != nil {
+	if _, err := interp.Run(pipe, ctx); err != nil {
 		return runResult{output: stdout.String(), explain: messages, err: err.Error()}
 	}
 	out := stdout.String()

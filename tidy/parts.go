@@ -39,7 +39,6 @@ import (
 // leave the stream in different places, so those stay where they are.
 var chanceWords = map[string]bool{
 	"random": true, "randomf": true, "pick": true,
-	"pending": true, "elapsed": true, "frame": true,
 }
 
 func passHoist(u *unit) (edits []edit, summary string, notes []string) {

@@ -21,7 +21,6 @@ func TestRandomMatchesInterpreter(t *testing.T) {
 		{"a draw per element", `sum(list(random(1000), random(1000), random(1000)))`, "1"},
 		{"floats", `randomf() + randomf()`, "1"},
 		{"a small range exercises the rejection path", `random(3) * 100 + random(3) * 10 + random(3)`, "1"},
-		{"the clock reads zero outside a game", `frame() + elapsed()`, "1"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -41,10 +41,6 @@ import (
 	"time"
 
 	"domain/codegen"
-	// The Game Dev host registers itself: a scope whose programs are not a
-	// linear chain of nodes needs a runner that is not interp.Run, and
-	// without this every game would be walked in source order instead.
-	_ "domain/game"
 	"domain/ir"
 	"domain/lexer"
 	"domain/optimizer"

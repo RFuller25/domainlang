@@ -437,7 +437,7 @@ func (r *resolver) rewriteExpr(e ast.Expr, shadowed map[string]bool) (ast.Expr, 
 			// spelling shadows it, which is why this is reached only after
 			// both of those have been asked.
 			if g, slot, ok := r.lookupGlobal(x.Name); ok {
-				if seal, sealed := r.sealedFrom(false); sealed {
+				if seal, sealed := r.sealedFrom(); sealed {
 					return nil, &ResolveError{Pos: x.Pos, Msg: fmt.Sprintf(
 						"%q is a global and cannot be read inside %s — %s",
 						x.Name, seal.what, seal.why)}
@@ -583,7 +583,7 @@ func (r *resolver) rewriteExpr(e ast.Expr, shadowed map[string]bool) (ast.Expr, 
 		var target *ast.GlobalRef
 		if !shadowed[x.Name] && r.lookupLocal(x.Name) == nil {
 			if g, slot, ok := r.lookupGlobal(x.Name); ok {
-				if seal, sealed := r.sealedFrom(true); sealed {
+				if seal, sealed := r.sealedFrom(); sealed {
 					return nil, &ResolveError{Pos: x.Pos, Msg: fmt.Sprintf(
 						"%q is a global and cannot be written inside %s — %s",
 						x.Name, seal.what, seal.why)}

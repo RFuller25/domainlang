@@ -14,7 +14,6 @@
 package main
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
 	"io"
@@ -24,9 +23,6 @@ import (
 	"strings"
 
 	"domain/codegen"
-	// The Game Dev host registers itself; see game/host.go for why a
-	// blank import is what asks for it.
-	_ "domain/game"
 	"domain/interp"
 	"domain/ir"
 	"domain/mahoraga"
@@ -46,17 +42,6 @@ type Options struct {
 	Release  bool // skip Binding Vows (debug-on / release-off)
 	Stats    bool // report per-stage counts and timings on stderr
 	Verbose  bool // with Stats: list nested (loop/channel/part) steps too
-	// Record, for a Game Dev program played on a real terminal, is where the
-	// session is written out as a replay script — one line per key, tick,
-	// reply and frame, in the order they happened, so a session played once
-	// becomes a golden test rather than something retyped by hand. It does
-	// nothing for a program that replays instead of playing: nothing fires
-	// the events a script exists to capture.
-	Record string
-	// Trace prints one line per top-level frame — a Part body's own run, for
-	// a Game Dev program — to stderr as it happens: what ran, and what it
-	// produced. See cmd/domain/gametrace.go.
-	Trace bool
 	// Watch runs the program again whenever it or a file it reads changes.
 	// See cmd/domain/run_watch.go.
 	Watch bool
@@ -258,16 +243,9 @@ Shared flags (run and build):
 Run flags:
   --stats          per-stage counts and timings on stderr (interpreter only)
   --verbose        with --stats, also list nested loop/channel/part steps
-  --record PATH    playing a Game Dev program, write the session as a replay
-                    script — one line per key, tick, reply and frame, in the
-                    order they happened. Does nothing for a program that
-                    replays instead of playing.
   --watch, -w      run again whenever the program or a file it reads changes;
                     a run still going when a change lands is stopped. Piped
-                    input is replayed to every run. Not combinable with --record.
-  --trace          one line per Part body run, to stderr, as a Game Dev
-                    program replays: what ran and what it produced. Not
-                    combinable with --stats (one tracer per run).
+                    input is replayed to every run.
 
 Build flags:
   -o <binary>    where to write the compiled binary (default: source name without .domain)
@@ -312,18 +290,12 @@ func parseRunArgs(args []string) (string, Options, error) {
 	f.bool("--release", &opts.Release, true)
 	f.bool("--stats", &opts.Stats, true)
 	f.bool("--verbose", &opts.Verbose, true)
-	f.bool("--trace", &opts.Trace, true)
 	f.bool("-w --watch", &opts.Watch, true)
-	f.str("--record", "%s requires a path", &opts.Record)
 	if err := f.parse(args); err != nil {
 		return "", opts, err
 	}
 	if path == "" {
 		return "", opts, fmt.Errorf("missing <file.domain>")
-	}
-	if opts.Watch && opts.Record != "" {
-		return "", opts, fmt.Errorf("--watch and --record cannot be combined: " +
-			"a recording is one played session, and --watch runs the program again and again")
 	}
 	return path, opts, nil
 }
@@ -428,23 +400,6 @@ func Execute(path string, opts Options, stdin io.Reader, stdout, stderr io.Write
 		BaseDir: filepath.Dir(path),
 		Release: opts.Release,
 	}
-	// --record writes one replay-script line per call — a Game Dev host's
-	// only use of ctx.Record. Buffered and flushed on every write rather than
-	// closed once at the end, so a session that panics or is killed still
-	// leaves however much it recorded on disk instead of an empty file.
-	if opts.Record != "" {
-		f, err := os.Create(opts.Record)
-		if err != nil {
-			return fmt.Errorf("--record: %w", err)
-		}
-		defer f.Close()
-		w := bufio.NewWriter(f)
-		defer w.Flush()
-		ctx.Record = func(line string) {
-			fmt.Fprintln(w, line)
-			w.Flush()
-		}
-	}
 	// --stats installs the aggregating tracer. Without it ctx.Trace stays nil
 	// and every evaluation site is one nil check away from what it always was.
 	var stats *interp.Stats
@@ -452,27 +407,17 @@ func Execute(path string, opts Options, stdin io.Reader, stdout, stderr io.Write
 		stats = interp.NewStats()
 		ctx.Trace = stats
 	}
-	// --trace installs the other Tracer this run can carry — see
-	// cmd/domain/gametrace.go. There is only one ctx.Trace, so the two are
-	// mutually exclusive rather than one silently overwriting the other.
-	if opts.Trace {
-		if opts.Stats {
-			return fmt.Errorf("--trace and --stats cannot be combined: " +
-				"--stats measures every stage, --trace watches a game's Parts, and a run carries one tracer")
-		}
-		ctx.Trace = &gameTracer{w: stderr}
-	}
-	// The progress bar for long loops. --stats prints its table afterwards
-	// and --trace prints as it goes, so a bar would only get in their way.
+	// The progress bar for long loops. --stats prints its table afterwards,
+	// so a bar would only get in its way.
 	var bar *runProgress
-	if opts.Progress && !opts.Stats && !opts.Trace {
+	if opts.Progress && !opts.Stats {
 		bar = startRunProgress(pipe, ctx, stderr, func() {
 			// Ctrl+C while the bar is up: Bubble Tea has put the terminal
 			// back, and the run ends the way it would have without a bar.
 			os.Exit(130)
 		})
 	}
-	_, runErr := interp.RunScoped(pipe, ctx)
+	_, runErr := interp.Run(pipe, ctx)
 	bar.finish()
 	// Report even on failure: the stage that failed is usually the interesting
 	// one, and the table shows how far the program got.
@@ -514,16 +459,9 @@ func Build(path string, opts BuildOptions, stdin io.Reader, stdout, stderr io.Wr
 	}
 
 	if opts.EmitGo != "" {
-		// What is written out says what it needs to build. `domain build`
-		// writes the module into a throwaway directory nobody sees, so the
-		// emitted source has to carry it or it is a file that will not build.
-		emitted, err := codegen.WithModuleHeader(goSrc)
-		if err != nil {
-			return err
-		}
 		if opts.EmitGo == "-" {
-			fmt.Fprint(stdout, emitted)
-		} else if err := os.WriteFile(opts.EmitGo, []byte(emitted), 0o644); err != nil {
+			fmt.Fprint(stdout, goSrc)
+		} else if err := os.WriteFile(opts.EmitGo, []byte(goSrc), 0o644); err != nil {
 			return err
 		}
 	}

@@ -7,20 +7,16 @@ import "testing"
 // expression warning must not fire on it. It did, on every line of the first
 // program that used the form, which is how this was found.
 func TestForRangeIsNotAPhraseExpression(t *testing.T) {
-	src := `Innate Domain: Game Dev
-
-Part World:
+	src := `Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Apply
+    Using: (xs) -> {xs: xs, n: 0}
+Simple Domain: For k in range(4)
     Cursed Technique: Apply
-        Using: (w) -> {xs: list(1, 2, 3, 4), n: 0}
-
-Part Every 100:
-    Simple Domain: For k in range(4)
-        Cursed Technique: Apply
-            Using: (w, k) -> with(w, "n", w.n + item(w.xs, k))
-
-Part Draw:
-    Cursed Technique: Apply
-        Using: (w) -> text(totext(w.n))
+        Using: (w, k) -> with(w, "n", w.n + item(w.xs, k))
+Cursed Technique: Apply
+    Using: (w) -> w.n
+Reveal: stdout
 `
 	r := analyze(t, src)
 	if d := diagWith(r, Warning, "looks like an expression"); d != nil {

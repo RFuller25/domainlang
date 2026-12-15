@@ -248,7 +248,7 @@ func importOf(stmt *ast.Statement) (*ast.Import, error) {
 
 // scopeOf converts a parsed `Innate Domain:` statement into the program's
 // scope declaration. The name is the phrase's raw source text, so a
-// multi-word scope (`Game Dev`) survives as written; which names exist is a
+// multi-word scope (`Advent of Code`) survives as written; which names exist is a
 // resolve-time question, not a syntactic one.
 //
 // prev is the scope already declared, if any: a program has exactly one kind,
@@ -257,7 +257,7 @@ func importOf(stmt *ast.Statement) (*ast.Import, error) {
 func scopeOf(stmt *ast.Statement, prev *ast.ScopeDecl) (*ast.ScopeDecl, error) {
 	if stmt.Op == nil || strings.TrimSpace(stmt.Op.Raw) == "" {
 		return nil, &Error{Pos: stmt.Pos,
-			Msg: "Innate Domain needs a name, e.g. Innate Domain: Game Dev"}
+			Msg: "Innate Domain needs a name, e.g. Innate Domain: Advent of Code"}
 	}
 	if len(stmt.Block) > 0 || len(stmt.Args) > 0 {
 		return nil, &Error{Pos: stmt.Pos, Msg: "Innate Domain takes no arguments or block"}
@@ -432,12 +432,14 @@ func (p *parser) parseStatement() (*ast.Statement, error) {
 			return p.parsePart(startPos)
 		}
 	}
-	// A Part may also carry a role word instead of, or before, its label:
-	// `Part World:`, `Part Every 120:`, `Part Entity "Creep":`. That is
-	// `IDENT IDENT …`, which no other statement form can be — `Part` is a
-	// themed keyword, so a statement opening with it is always a Part.
-	if p.cur().Kind == token.IDENT && p.cur().Literal == "Part" && p.peek().Kind == token.IDENT {
-		return p.parsePart(startPos)
+	// `Part` followed by a word or a number rather than a quoted label is
+	// `IDENT IDENT …` or `IDENT INT …`, which no other statement form can be:
+	// `Part` is a themed keyword, so a statement opening with it is always a
+	// Part, and the one thing missing is the quotes.
+	if p.cur().Kind == token.IDENT && p.cur().Literal == "Part" &&
+		(p.peek().Kind == token.IDENT || p.peek().Kind == token.INT) {
+		return nil, &Error{Pos: startPos, Msg: fmt.Sprintf(
+			"a Part takes a quoted label, e.g. `Part \"1\":`, not %s", p.peek().Literal)}
 	}
 
 	// A foreign block opener (`Domain Expansion: Python`) is read before the
@@ -533,52 +535,17 @@ func (p *parser) parseChannel(startPos token.Position) (*ast.Statement, error) {
 	return stmt, nil
 }
 
-// parsePart parses a Part and its indented sub-pipeline:
-//
-//	Part "1":                 the unroled labelled block
-//	Part World:               a role, no argument
-//	Part Entity "Creep":      a role with a label
-//	Part Every 120:           a role with a number
-//
-// An unroled Part branches from the current value like a Channel, but its
-// body's Reveal output is labelled instead of being stored under a name — the
+// parsePart parses a `Part "1":` and its indented sub-pipeline. A Part
+// branches from the current value like a Channel, but its body's Reveal
+// output is labelled instead of being stored under a name — the
 // two-answers-per-input shape.
 //
-// The parser does not know what roles exist. Which roles a program may write,
-// what each one's body must produce, and how many of each are allowed are
-// properties of the program's `Innate Domain` and are settled during
-// resolution — so an unknown role is not a syntax error, and neither is a Part
-// in a scope that has no roles at all. Whether a Part is in a legal *position*
-// is a resolve-time question too, so the parser accepts one anywhere a
-// statement can appear.
+// Whether a Part is in a legal *position* is a resolve-time question, so the
+// parser accepts one anywhere a statement can appear.
 func (p *parser) parsePart(startPos token.Position) (*ast.Statement, error) {
 	p.advance() // "Part"
 	stmt := &ast.Statement{Keyword: "Part", Pos: startPos}
-
-	if p.cur().Kind == token.IDENT {
-		stmt.PartRole = p.advance().Literal
-	}
-	switch p.cur().Kind {
-	case token.STRING:
-		t := p.advance()
-		// PartName carries the label as it always has, so every existing
-		// reader of it — the linter's duplicate check, the resolver's Part
-		// table, the language server's inlay hints — is unaffected by roles.
-		stmt.PartName = t.Literal
-		stmt.PartArg = &ast.PartArg{Text: t.Literal, Pos: t.Pos}
-	case token.INT:
-		t := p.advance()
-		n, err := parseInt(t)
-		if err != nil {
-			return nil, err
-		}
-		stmt.PartArg = &ast.PartArg{Int: n, IsInt: true, Pos: t.Pos}
-	}
-	// One of the two is always set: parseStatement only routes here when
-	// `Part` is followed by a STRING (the label) or an IDENT (the role), so
-	// a bare `Part:` stays an ordinary keyword statement and fails at
-	// resolution with "keyword \"Part\" has no operation", exactly as it
-	// did before roles existed.
+	stmt.PartName = p.advance().Literal // the label; the caller saw a STRING
 	if _, err := p.expect(token.COLON); err != nil {
 		return nil, err
 	}
@@ -902,16 +869,6 @@ func (p *parser) joinArgContinuation() {
 }
 
 func (p *parser) parseArgValue(name string) (ast.ArgValue, error) {
-	// A few argument names take a written type rather than a value. Shape has
-	// always followed the name here — `Using:` a lambda, `From:` a list of
-	// channel names — so this is that convention, not a new one.
-	if ast.TypeValuedArg(name) {
-		te, err := p.parseTypeExpr(false)
-		if err != nil {
-			return nil, err
-		}
-		return ast.TypeArg{Type: te}, nil
-	}
 	switch p.cur().Kind {
 	case token.STRING:
 		return ast.StringArg{Value: p.advance().Literal}, nil

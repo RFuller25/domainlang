@@ -679,7 +679,7 @@ Cursed Technique: Apply
 // `For x in <channel/range>`, whose source is fixed before the loop starts,
 // `For Each x In` reads its Using: lambda against whatever the *current*
 // value is when the loop itself runs — a field of a Record flowing through
-// the pipeline, here, rather than a Game Dev world, but the same mechanism.
+// the pipeline.
 // The index ambient is what lets the body write an update back with set().
 func TestForEachOverAFieldOfTheCurrentValue(t *testing.T) {
 	src := `Cursed Energy: nums.txt

@@ -33,7 +33,7 @@ func traceProgram(t *testing.T, src, input string) (*ir.Pipeline, *NodeCounter) 
 		t.Fatalf("loading the program: %v", err)
 	}
 	ctx.BaseDir = filepath.Dir(path)
-	if _, err := interp.RunScoped(pipe, ctx); err != nil {
+	if _, err := interp.Run(pipe, ctx); err != nil {
 		t.Fatalf("running the program: %v", err)
 	}
 	return pipe, counter

@@ -66,9 +66,6 @@ go run ./cmd/domain run testdata/day1.domain --explain < testdata/day1_input.txt
 go run ./cmd/domain build testdata/day1.domain -o day1
 ./day1 < testdata/day1_input.txt
 # 45000
-
-# Or play something. Arrows move; q leaves.
-go run ./cmd/domain run examples/games/snake.domain
 ```
 
 There is plenty to run and read:
@@ -77,9 +74,6 @@ There is plenty to run and read:
   [`examples/`](examples/README.md).
 - Thirteen classic challenges — FizzBuzz, Two Sum, Kadane, Conway's Game of
   Life, Minesweeper — in [`challenges/`](challenges/README.md).
-- Six whole terminal games — snake, tetris, an Oregon Trail, a tower defence,
-  and two that talk to a server — in
-  [`examples/games/`](examples/games/README.md).
 
 ## Install
 
@@ -128,7 +122,7 @@ nix run github:RFuller25/domainlang#domain-lite -- day1.domain < input.txt
 ```
 
 The flake builds from a filtered source, and `.gitattributes` leaves tests,
-`testdata`, `*.expected`, `selfhost/` and `bench/` out of
+`testdata`, `*.expected` and `bench/` out of
 GitHub's archive downloads — which is what `nix run github:…` and flake inputs
 fetch. A download therefore builds and runs `domain` but has no test suite
 and no benchmarks; clone the repository to run `go test ./...`.
@@ -174,7 +168,7 @@ per-element detail is decided: `(a, b) -> a + b = 2020`.
 
 | Keyword | Role | Examples |
 |---|---|---|
-| `Innate Domain:` | declares what kind of program this is (keyword required) | `Innate Domain: Game Dev` |
+| `Innate Domain:` | declares what kind of program this is (keyword required) | `Innate Domain: Advent of Code` |
 | `Inherited Technique:` | imports a library of Shikigami (keyword required) | `Inherited Technique: aoc` |
 | `Cursed Energy:` | the input | `input.txt`, `stdin` |
 | `Cursed Technique:` | transforms | Split, Map Each, Filter, Match Pattern, Take Item, Transpose, Map Cells, Apply, Unique, Chunk, Partition |
@@ -196,7 +190,7 @@ What you get:
   line into a typed record.
 - **Types** checked before the program runs: Int, Float, Text, Bool, List,
   Tuple, Record, Map, Set, Grid, Sparse (an unbounded plane) and Graph.
-- **Lambdas** with 219 builtins for lists, text, maths, bits, points and
+- **Lambdas** with 216 builtins for lists, text, maths, bits, points and
   grids — and, where a lambda is not enough, an indented pipeline in its
   place.
 - **Grid and graph searches** as one-liners: BFS, Dijkstra, flood fill,
@@ -208,8 +202,6 @@ What you get:
   faster that gives the same result.
 - **A compiler** to a standalone native binary whose output matches the
   interpreter's byte for byte.
-- **Terminal games** as a second kind of program: a world, the events that
-  change it, and a frame drawn from it.
 - **Foreign blocks** — a stage written in Python, Go or another language, run
   as a subprocess.
 
@@ -246,14 +238,12 @@ format/     canonical source rendering behind `domain fmt` and the editor's refo
 lsp/        language-server knowledge (hover, completion, definitions, inlay hints) and the stdio server
 shape/      reads an input file and suggests the statements that would take it in
 tidy/       verified source rewrites the editor applies on save, and its Binding Vow suggestions
-game/       host for `Innate Domain: Game Dev` programs: play, replay, record
 langs/      how to run a program written in another language (foreign blocks)
 runner/     measuring a run: allocations, per-node counts, process timing
 aoc/        Advent of Code client for the editor: puzzle text, your input, answer checks
 docs/       this documentation, its site renderer and the drift tests that keep it honest
 editors/    VS Code and Neovim support carried inside the binary
 bench/      Domain vs hand-written Go head-to-head benchmarks
-selfhost/   research notes: how far a Domain compiler written in Domain can go
 examples/ challenges/ testdata/   programs with checked answers (golden tests)
 flake.nix   Nix packaging: packages/apps/devShell/overlay, `nix run`-able
 ```
@@ -281,7 +271,7 @@ forty-four paired cases, each required to be within 2× of the Go version.
 go test ./...
 ```
 
-This runs every example, challenge and game in both the interpreter and the
+This runs every example and challenge in both the interpreter and the
 compiler, with and without optimization, and requires them to agree. Each
 optimizer rewrite is also tested against the unoptimized program over
 thousands of random inputs. The documentation is tested too: every code block

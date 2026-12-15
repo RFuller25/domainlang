@@ -129,7 +129,7 @@ and the tooling relies on them:
 
 | Keyword | Role |
 |---|---|
-| `Innate Domain:` | say what kind of program this is — only needed for [games](game-dev.md) |
+| `Innate Domain:` | say what kind of program this is — optional, since [`Advent of Code`](scopes.md) is the default |
 | `Inherited Technique:` | import a library of Shikigami |
 | `Cursed Energy:` | where data comes from (a file name, or `stdin`) |
 | `Cursed Technique:` | 1:1 transforms — `Split`, `Map Each`, `Filter`, … |
@@ -236,7 +236,7 @@ Four things worth noticing:
 - `if … then … else …` is an expression with lazy arms, so
   `if length(xs) = 0 then -1 else first(xs)` is safe. `and` and `or`
   short-circuit.
-- There are 219 builtins available inside lambdas — lists, math, text, bits,
+- There are 216 builtins available inside lambdas — lists, math, text, bits,
   points, grids, sparse planes. The full table is in
   [expressions.md](expressions.md).
 

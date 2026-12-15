@@ -370,16 +370,6 @@ func (g *gen) compileCall(x *ast.CallExpr, env exprEnv) (string, *ir.Type) {
 	case "tojson":
 		fn := g.jsonFunc(types[0])
 		return fn + "(" + args[0] + ")", ir.Text()
-	case "pending":
-		// Inside a game this is a lookup in the box that bounds requests to
-		// one in flight per tag. Outside one there is no run to ask about and
-		// nothing can be pending, which is the same answer the interpreter
-		// gives when a context has no host to ask (eval/eval.go).
-		if !g.game {
-			return "false", ir.Bool()
-		}
-		return "dmPending(" + args[0] + ")", ir.Bool()
-
 	// -- the run's stream and clock (see codegen/randgen.go) -------------------
 	case "random":
 		g.helper("dmFail", declFail, "fmt", "os")
@@ -403,12 +393,6 @@ func (g *gen) compileCall(x *ast.CallExpr, env exprEnv) (string, *ir.Type) {
 		}
 		fn := g.pickHelper(types[0], elem)
 		return fn + "(" + args[0] + ")", elem
-	case "frame":
-		g.helper("dmRand", declRand)
-		return "dmFrames", ir.Int()
-	case "elapsed":
-		g.helper("dmRand", declRand)
-		return "dmElapsedMS", ir.Int()
 
 	// -- View: the render tree (see codegen/viewgen.go) ------------------------
 	case "text", "blank", "style", "stack", "beside", "box", "margin", "align", "fit", "draw":

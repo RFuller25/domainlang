@@ -80,11 +80,6 @@ type gen struct {
 	varn     int
 	parsen   int
 	release  bool // strip Binding Vows (Options.Release)
-	// game is set while compiling a `Game Dev` program. Only two lowerings
-	// consult it, and both are asking the same question: whether there is a
-	// run to ask about. `pending()` outside a game has nothing in flight by
-	// definition, and the interpreter answers false for the same reason.
-	game bool
 	// tuning is what the caller measured about the input (Options.Tuning). It
 	// is only ever read where the generator was already guessing; see tuning.go.
 	tuning Tuning
@@ -201,9 +196,6 @@ func emit(p *ir.Pipeline, opts Options, annotate bool) (src string, spans map[*i
 			src, spans, err = "", nil, f.err
 		}
 	}()
-	if err := checkScope(p); err != nil {
-		return "", nil, err
-	}
 	g := &gen{
 		release:  opts.Release,
 		tuning:   opts.Tuning,
@@ -215,20 +207,12 @@ func emit(p *ir.Pipeline, opts Options, annotate bool) (src string, spans map[*i
 		cmpFns:   map[string]string{},
 		listFns:  map[string]string{},
 		chans:    map[string]chanVar{},
-		// A game draws the terminal itself, so it never has a bar over it.
-		progress: opts.Progress && p.Scope != gameScope,
+		progress: opts.Progress,
 	}
 
-	// A game is not a chain of nodes, so it is not emitted by walking one:
-	// its Parts become functions and a runtime drives them. See gamegen.go.
-	if p.Scope == gameScope {
-		g.game = true
-		g.emitGame(p)
-	} else {
-		cur := g.emitSequence(p.Nodes, "")
-		if len(p.Nodes) > 0 && p.Nodes[len(p.Nodes)-1].Prim != "Emit" && cur != "" {
-			g.wl("_ = %s", cur)
-		}
+	cur := g.emitSequence(p.Nodes, "")
+	if len(p.Nodes) > 0 && p.Nodes[len(p.Nodes)-1].Prim != "Emit" && cur != "" {
+		g.wl("_ = %s", cur)
 	}
 	g.helper("dmAllocReport", declAllocReport, "fmt", "os", "runtime")
 	g.helper("dmCPUProfile", declCPUProfile, "os", "runtime/pprof")
@@ -266,7 +250,7 @@ func emit(p *ir.Pipeline, opts Options, annotate bool) (src string, spans map[*i
 	if len(g.imports) > 0 {
 		out.WriteString("\nimport (\n")
 		for _, p := range slices.Sorted(maps.Keys(g.imports)) {
-			fmt.Fprintf(&out, "\t%s%q\n", importAlias[p], p)
+			fmt.Fprintf(&out, "\t%q\n", p)
 		}
 		out.WriteString(")\n")
 	}
@@ -305,13 +289,6 @@ func emit(p *ir.Pipeline, opts Options, annotate bool) (src string, spans map[*i
 	}
 	text, spans := g.readMarks(string(formatted))
 	return text, spans, nil
-}
-
-// importAlias names the imports whose package name is not the last element of
-// their path. Go resolves those without help, but a reader of the generated
-// source should not have to know that `charm.land/bubbletea/v2` is `tea`.
-var importAlias = map[string]string{
-	"charm.land/bubbletea/v2": "tea ",
 }
 
 // Marker comments, and how a node's emitted lines are found again.
@@ -857,20 +834,6 @@ func (g *gen) emitNode(n *ir.Node, in string) string {
 		return g.emitGlobals(n, in)
 	case "Part":
 		return g.emitPart(n, in)
-	case "Quit":
-		return g.emitSignal(n, in, "dmQuit")
-	case "Beep":
-		return g.emitSignal(n, in, "dmBeep")
-	case "Load":
-		return g.emitLoad(n, in)
-	case "Save":
-		return g.emitSave(n, in)
-	case "Request":
-		return g.emitRequest(n, in)
-	case "Convert To JSON":
-		return g.emitToJSON(n, in)
-	case "Convert From JSON":
-		return g.emitFromJSON(n, in)
 	case "Combine":
 		return g.emitCombine(n, in)
 	case "Binding Vow":

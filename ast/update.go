@@ -150,14 +150,9 @@ func HasInPlace(e Expr) bool {
 // without changing what the program says.
 //
 // `random` and `randomf` and `pick` draw from the run's stream, so calling one
-// twice is two draws. `frame` and `elapsed` read the run's progress, so the
-// same call answers differently as the program goes on. `pending` reads the
-// run's table of requests still out, so it answers differently as the exchange
-// goes on — folded to a constant at resolve time it would say "nothing is
-// pending" for the whole of a game.
+// twice is two draws.
 var nondeterministic = map[string]bool{
 	"random": true, "randomf": true, "pick": true,
-	"frame": true, "elapsed": true, "pending": true,
 }
 
 // Nondeterministic reports whether a builtin's value depends on anything but

@@ -24,9 +24,7 @@ package ir
 // It is a constant rather than the clock, because the two backends have to
 // agree: an ordinary program that draws a random number must print the same
 // thing interpreted and compiled, or the oracle every test in this repository
-// rests on would fail for a program that is perfectly correct. A run that
-// wants a different game says so — a replay script's `seed` line, or a host
-// seeding from the clock when a game is actually being played.
+// rests on would fail for a program that is perfectly correct.
 //
 // codegen mirrors this value; the two must not drift.
 const DefaultSeed uint64 = 1

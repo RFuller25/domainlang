@@ -248,19 +248,6 @@ func evalCall(x *ast.CallExpr, env Env, types typecheck.Env) (ir.Value, error) {
 	}
 
 	switch name {
-	case "pending":
-		// One request is in flight per tag and a new one supersedes the old,
-		// so a reply can be lost. That is the right trade for a position poll
-		// and the wrong one for a move nobody may drop, which is why the loss
-		// is visible: a program that must not lose one asks first.
-		tag, ok := args[0].(string)
-		if !ok {
-			return fail("pending() takes a tag as Text, got %s", ir.DescribeValue(args[0]))
-		}
-		if ctx := ir.CurrentContext(); ctx != nil && ctx.Pending != nil {
-			return ctx.Pending(tag), nil
-		}
-		return false, nil
 	case "tojson":
 		s, err := ir.ToJSON(args[0])
 		if err != nil {
@@ -289,10 +276,6 @@ func evalCall(x *ast.CallExpr, env Env, types typecheck.Env) (ir.Value, error) {
 			return fail("pick() has nothing to choose from: the list is empty")
 		}
 		return xs[randomStream().Int(int64(len(xs)))], nil
-	case "frame":
-		return clockOf().Frames(), nil
-	case "elapsed":
-		return clockOf().Elapsed(), nil
 
 	// --- View: the render tree -------------------------------------------
 	case "text":
@@ -2234,13 +2217,4 @@ func randomStream() *ir.Rand {
 		return ctx.Random()
 	}
 	return ir.NewRand(ir.DefaultSeed)
-}
-
-// clockOf is the run's frame and elapsed-time counters, which a host maintains
-// and everything else reads as zero.
-func clockOf() ir.Clock {
-	if ctx := ir.CurrentContext(); ctx != nil {
-		return ctx.Clock
-	}
-	return ir.Clock{}
 }

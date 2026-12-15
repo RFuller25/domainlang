@@ -190,10 +190,10 @@ func TestExplainCommand(t *testing.T) {
 }
 
 // Every shipped program can be explained: none of the nesting forms the
-// examples use — channels, parts, loops, block lambdas, games — breaks the walk.
+// examples use — channels, parts, loops, block lambdas — breaks the walk.
 func TestExplainEveryExample(t *testing.T) {
 	var files []string
-	for _, pattern := range []string{"../../examples/*.domain", "../../challenges/*.domain", "../../examples/games/*.domain"} {
+	for _, pattern := range []string{"../../examples/*.domain", "../../challenges/*.domain"} {
 		m, _ := filepath.Glob(pattern)
 		files = append(files, m...)
 	}

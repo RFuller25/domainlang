@@ -6,7 +6,6 @@
 #
 # `*_test.go` and the testdata directories are a deliberate trade: a download
 # cannot run `go test`. Clone the repository for that.
-/selfhost          export-ignore
 /bench             export-ignore
 testdata           export-ignore
 *_test.go          export-ignore

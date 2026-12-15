@@ -46,7 +46,6 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/term"
 
-	"domain/interp"
 	"domain/ir"
 )
 
@@ -101,9 +100,6 @@ type runProgress struct {
 func startRunProgress(pipe *ir.Pipeline, ctx *ir.Context, stderr io.Writer, onInterrupt func()) *runProgress {
 	f, ok := stderr.(*os.File)
 	if !ok || !term.IsTerminal(f.Fd()) || progressDisabledByEnv() || os.Getenv("TERM") == "dumb" {
-		return nil
-	}
-	if interp.HasOwnHost(pipe) {
 		return nil
 	}
 	rp := &runProgress{

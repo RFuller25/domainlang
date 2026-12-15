@@ -257,11 +257,10 @@ var Builtins = []string{
 	// styled cannot be asked.
 	"text", "blank", "style", "stack", "beside", "box", "margin", "align",
 	"fit", "draw",
-	// A seeded stream, and the clock a program that runs forever needs.
-	"random", "randomf", "pick", "frame", "elapsed",
-	// Out is a function of the value; in needs a declared type, so decoding
-	// is a primitive (`Convert From JSON`) rather than a builtin.
-	"tojson", "pending",
+	// A seeded stream.
+	"random", "randomf", "pick",
+	// A value written out as JSON.
+	"tojson",
 }
 
 // PointType is the expression-layer representation of a 2D point: an
@@ -278,9 +277,9 @@ var builtinArity = map[string]int{
 	// View
 	"text": 1, "blank": 0, "style": 2, "stack": -1, "beside": -1,
 	"box": 1, "margin": 3, "align": 4, "fit": 3, "draw": 1,
-	// randomness and time
-	"random": 1, "randomf": 0, "pick": 1, "frame": 0, "elapsed": 0,
-	"tojson": 1, "pending": 1,
+	// randomness
+	"random": 1, "randomf": 0, "pick": 1,
+	"tojson": 1,
 	"mod": 2, "divmod": 2, "clamp": 3,
 	// heterogeneous tuple construction
 	"tuple": -1, // variadic, >= 2
@@ -511,11 +510,6 @@ func callType(x *ast.CallExpr, env Env) (*ir.Type, error) {
 			return ir.View(), nil
 		}
 		return nil, fmt.Errorf("%s: draw() takes a Grid, a Sparse or a List of rows, got %s", x.Pos, args[0])
-	case "pending":
-		if args[0] == nil || args[0].Kind != ir.KText {
-			return nil, fmt.Errorf("%s: pending() takes a request's tag as Text, got %s", x.Pos, args[0])
-		}
-		return ir.Bool(), nil
 	case "tojson":
 		if args[0] != nil && containsView(args[0]) {
 			return nil, fmt.Errorf("%s: a View has no JSON form — it describes a picture rather than a value", x.Pos)
@@ -535,8 +529,6 @@ func callType(x *ast.CallExpr, env Env) (*ir.Type, error) {
 			return nil, fmt.Errorf("%s: pick() takes a List or a Set, got %s", x.Pos, args[0])
 		}
 		return args[0].Elem, nil
-	case "frame", "elapsed":
-		return ir.Int(), nil
 
 	case "length":
 		// Text counts runes, matching `Split Text by ""` and charat/slice, so

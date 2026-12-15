@@ -56,13 +56,6 @@ self-contained Go helpers (see [docs/compiler.md](../docs/compiler.md)).
 | `20_stage_locals` | `3` | **`Consider … As` / `… Of`** — stage-local values, including one a lambda could not reach |
 | `21_graph_routes` | `london->bristol->exeter` | `Convert To Graph` over an edge list; `Shortest Path` picking the cheap route over the short one |
 
-## Games
-
-[`games/`](games/README.md) holds programs in the
-[`Game Dev`](../docs/scopes.md) Innate Domain, which are shaped differently:
-`Part` blocks rather than a pipeline, and a replay script on stdin rather than
-an input file. They are listed and explained there.
-
 Things to try with any of them:
 
 ```sh

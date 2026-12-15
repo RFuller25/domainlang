@@ -17,13 +17,6 @@ package codegen
 // sequence interpreted and compiled, or the differential oracle would fail for
 // a program that is entirely correct.
 const declRand = `var dmRandState uint64 = 1
-var dmFrames int64
-var dmElapsedMS int64
-
-// dmSeed starts the stream. A compiled game seeds from the clock when it is
-// played and from its replay script when it is not, exactly as the
-// interpreter does.
-func dmSeed(seed uint64) { dmRandState = seed }
 
 func dmRandNext() uint64 {
 	dmRandState += 0x9e3779b97f4a7c15

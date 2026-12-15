@@ -327,10 +327,9 @@ Reveal: stdout
 Each `Repeat` lap first appends the list's own length — 5, then 6 — and the
 `For Each` inside it reads that new, longer list, not the five elements the
 program started with: the sixth and seventh entries get `+ 1`ed too, the same
-lap they were born. That is the shape a Game Dev world needs when its entity
-list grows over time — a wave of creeps spawned mid-game is `For Each`'s
-list next tick, with no cap sized for however many creeps existed when the
-loop was written.
+lap they were born. So a list that grows inside a loop is read in full on the
+next lap, with no cap sized for however many items existed when the loop was
+written.
 
 `For Each` also binds two names, not one: the element and its position,
 `(v, x, i)`. There is no automatic write-back — a body that means to change
@@ -652,72 +651,6 @@ against its starting point, bind it on the loop.
 
 ---
 
-## A program that is not a pipeline
-
-Everything above threads one value from a source to a `Reveal`. A
-[`Game Dev`](game-dev.md) program does not: it has no top-level pipeline,
-because there is no single value flowing through one. It has a **world**, the
-**events** that change it, and a **frame** drawn from it, and the `Part` roles
-say which is which.
-
-```domain run
-Innate Domain: Game Dev
-
-Part World:
-    Cursed Technique: Apply
-        Using: (w) -> {row: repeat(".", 7), at: 0}
-
-Part On "key right":
-    Cursed Technique: Apply
-        Using: (w) -> with(w, "at", mod(w.at + 1, 7))
-
-Part Every 200:
-    Cursed Technique: Apply
-        Using: (w) -> with(w, "row", slice(w.row, 0, w.at) + "#" + slice(w.row, w.at + 1, 7))
-
-Part Draw:
-    Cursed Technique: Apply
-        Using: (w) -> box(text(w.row))
-```
-```input
-frame
-tick
-key right
-key right
-tick
-frame
-```
-```output
-┌───────┐
-│.......│
-└───────┘
-
-┌───────┐
-│#.#....│
-└───────┘
-```
-
-The `input` block is a **replay script**: `key right` is a keystroke, `tick`
-lets the next timer come due, `frame` draws. A game with a terminal on both
-ends plays instead — the keyboard moves it and the frames are painted — and
-that is the only difference between the two. Which is why a game is testable
-at all: a frame diff is to a game what a stdout diff is to an answer, and the
-whole of this page's discipline applies unchanged.
-
-Everything else about the language is still there. A Part's body is an
-ordinary pipeline, so the stages inside one are the stages above; the world is
-a Record read and rewritten by name; and a `Shikigami` — or a
-`Part Entity "…":`, which becomes one — is still how a piece of it is named
-once and called from three places.
-
-The six games in [`examples/games/`](../examples/games/README.md) are the long
-form: a board painted two cells at a time, a well of `Text` rows where
-clearing a line is `take` + `drop`, a state machine with no grid at all,
-creeps routed by the same `BFS` a maze puzzle uses, and two that talk to a
-server that is not there.
-
----
-
 ## Writing one of these, start to finish
 
 Every program above is shown finished. This is the loop that produces one, in
@@ -764,8 +697,5 @@ one resolver, one diagnostics engine, one recorder. See
 - [expressions.md](expressions.md) — everything legal inside a `Using:`.
 - [../examples/](../examples/README.md) — twenty-one runnable programs, each
   showing one piece of the language, all golden-tested in both backends.
-- [../examples/games/](../examples/games/README.md) — six whole games, each
-  with its replay script and its exact frames.
-- [game-dev.md](game-dev.md) — writing one, a step at a time.
 - [development.md](development.md) — the editor the section above uses, in
   full: every key, what it analyzes, and what it deliberately does not do.

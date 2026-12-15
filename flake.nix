@@ -36,7 +36,6 @@
               root = ./.;
               fileset = fs.difference ./. (fs.unions [
                 (fs.fileFilter (f: pkgs.lib.hasSuffix "_test.go" f.name) ./.)
-                (fs.maybeMissing ./selfhost)
                 (fs.maybeMissing ./bench)
                 (fs.maybeMissing ./testdata)
                 (fs.maybeMissing ./codegen/testdata)

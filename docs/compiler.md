@@ -22,49 +22,30 @@ the interpreter runs — and hands it to the `codegen` package, which emits one
 fully typed Go `main.go` and runs `go build -trimpath -ldflags "-s -w"` on it
 (CGO disabled).
 
-**How self-contained the result is depends on the program's
-[Innate Domain](scopes.md).** An `Advent of Code` program — which is every
-program written without a scope line — compiles to a
-static binary under 2 MB, standard library only, needing nothing at
-runtime and nothing at build time but the Go toolchain.
-
-A `Game Dev` program is the exception. It paints a
-terminal, and the terminal half of this repository is Bubble Tea, so its
-binary is around 7.5 MB and its **build** needs the modules — not the network:
-`domain build` writes a `go.mod` and the repository's own `go.sum` beside the
-generated source, and the versions come from a file generated from this
-repository's go.mod (`codegen/deps_data.go`, drift-tested). An emitted
-program can therefore never ask for a version the compiler that emitted it
-was not built against. At *run* time the binary is still self-contained.
-
-`--emit-go` says so in the file: a game's generated source carries the module
-requirements as a header comment, since `domain build` writes the module into
-a throwaway directory the caller never sees.
+**The result is self-contained.** A program compiles to a static binary under
+2 MB, standard library only, needing nothing at runtime and nothing at build
+time but the Go toolchain.
 
 The [progress bar for long loops](cli.md#progress-bars-for-long-loops) does not
 change any of this. `domain build` compiles it into every binary with a loop
 unless given `--no-progress`, and it is drawn with the standard library alone,
-so an `Advent of Code` binary is still built from a bare `go.mod`. Its cost in
+so the binary is still built from a bare `go.mod`. Its cost in
 the binary is one comparison of two locals per lap. Every so often the loop
 checks whether the bar wants a reading, about every two milliseconds at its
 measured rate, and a binary whose stderr is not a terminal never draws anything.
 The codegen API leaves the bar off (`codegen.Options.Progress`), so the golden
 sources and the bench builds are what they were.
 
-A [foreign block](ref-expansions.md#foreign-block--t---text-or-a-declared-in---out) is the other
+A [foreign block](ref-expansions.md#foreign-block--t---text-or-a-declared-in---out) is the one
 qualification, and it is about run time rather than build time. Its source is
 embedded as a string constant and run as a subprocess exactly as the
 interpreter runs it, so a binary containing one needs that language's runtime
 — `python3`, the Go toolchain, `rask`, `crust`, `weave` — on the machine it
 runs on.
 
-Everything else about a binary is the same whatever its scope, including the
+Everything else about a binary is the same for every program, including the
 guarantee of identical output: the compiled program's stdout matches the interpreter's byte
-for byte, in both optimizer modes. For a game that means its **frames**: a
-replayed game writes a deterministic sequence of them to stdout, and
-`codegen/game_test.go` diffs those against the interpreter's for six anchor
-programs chosen to reach the render tree, the clock, the seeded stream, the
-event table, both JSON directions and the asynchronous exchange.
+for byte, in both optimizer modes.
 
 Because algorithm selection already happened in the optimizer, a compiled
 program contains the quickselect and the hash-set scan, not the requested

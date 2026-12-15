@@ -303,19 +303,10 @@ func lintBindings(prog *ast.Program, add func(Diagnostic)) {
 // resolver what happened rather than keeping a second table of accepted names.
 // Shikigami definition bodies are skipped: their statements are resolved as
 // substituted copies, and the originals are marked wholesale at substitution.
-// A Part whose role *defines* something is skipped for exactly the same
-// reason — it is a Shikigami definition written in another shape.
 func lintUnusedArgs(prog *ast.Program, add func(Diagnostic)) {
-	scope := ""
-	if prog.Scope != nil {
-		scope = prog.Scope.Name
-	}
 	var walk func(stmts []*ast.Statement)
 	walk = func(stmts []*ast.Statement) {
 		for _, s := range stmts {
-			if s.Keyword == "Part" && prims.IsDefinitionRole(scope, s.PartRole) {
-				continue
-			}
 			for _, a := range s.Args {
 				if a.Used {
 					continue
@@ -592,13 +583,8 @@ func lintReveal(prog *ast.Program, add func(Diagnostic)) {
 
 	// A Part whose body never reveals computes nothing observable — the one
 	// hazard of Parts printing only what they explicitly Reveal.
-	//
-	// This is a rule about the *unroled* Part, whose whole purpose is to
-	// label some output. A Part with a role produces a value its scope does
-	// something else with — a `Part Draw:` returns the frame and must not
-	// print — so telling one to add a Reveal would be advice to break it.
 	for _, s := range prog.Statements {
-		if s.Keyword != "Part" || s.PartRole != "" || revealsSomewhere(s.Block) {
+		if s.Keyword != "Part" || revealsSomewhere(s.Block) {
 			continue
 		}
 		add(Diagnostic{

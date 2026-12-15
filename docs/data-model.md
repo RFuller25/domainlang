@@ -24,7 +24,7 @@ lambda see [expressions.md](expressions.md).
 | Grid | `Grid<T>` | a rectangle of cells | its rows, one per line |
 | Sparse | `Sparse<T>` | an unbounded plane of cells | `{[0, 0]: #, [1, 2]: #}` |
 | Graph | `Graph<K>` | nodes joined by weighted, directed edges | `{a: [(b, 1)], b: []}` |
-| View | `View` | a picture to draw (games) | the picture |
+| View | `View` | a picture to draw | the picture |
 
 The "Written" column is how a type appears in a
 [Shikigami signature](language.md#declared-signatures) and in error messages.
@@ -237,8 +237,7 @@ The graph operations — `BFS`, `Dijkstra`, `Shortest Path`,
 
 ## Views
 
-A `View` is a description of a picture, used by
-[games](game-dev.md). It is built by the
+A `View` is a description of a picture. It is built by the
 [view builtins](ref-builtins-view.md) and drawn by `Reveal`.
 
 A View is the one type you cannot inspect: it has no equality, no order, and

@@ -191,9 +191,7 @@ Shared by `run` and `build`:
 |---|---|
 | `--stats` | per-stage counts and timings on stderr, after the program's output |
 | `--verbose` | with `--stats`, also list the nested steps inside loop, Channel and Part bodies |
-| `--record <path>` | playing a `Game Dev` program, write the session as a replay script — see below |
-| `--watch`, `-w` | run again whenever the program or a file it reads changes — see below. Not combinable with `--record` |
-| `--trace` | one line per Part body run, to stderr, as a `Game Dev` program replays — see below. Not combinable with `--stats` |
+| `--watch`, `-w` | run again whenever the program or a file it reads changes — see below |
 
 ```
 $ domain run day1.domain --stats
@@ -259,9 +257,7 @@ The bar keeps out of the way of everything else:
   above the bar, and output to a file or a pipe is not touched at all.
 - Ctrl+C takes the bar down before the program exits (status 130), and so does
   a runtime error.
-- A `Game Dev` program owns the terminal, so it never gets a bar.
-- `--stats` and `--trace` print to stderr themselves, so `run` draws no bar with
-  either.
+- `--stats` prints to stderr itself, so `run` draws no bar with it.
 
 `domain run` draws the bar with Bubble Tea, one line per loop it is inside.
 The editor's run monitor draws the same bars, under the line that says the run
@@ -316,75 +312,6 @@ Three things it is careful about:
 
 It does not follow `Inherited Technique:` libraries: editing one needs a save
 of the program that imports it before it shows.
-
-### `--record`, a played session becomes a golden test
-
-A [`Game Dev`](game-dev.md) program's own replay scripts
-(`examples/games/*.script`) are what makes a game testable at all, and
-writing one by hand — guessing which key comes next, retyping a request's
-JSON — is the one part of building a game this toolbelt did not help with.
-`--record` fixes that by writing the script a *played* session would need,
-as it is played:
-
-```sh
-domain run snake.domain --record snake.script
-```
-
-Every key, tick, resize, and request reply is written the instant it
-happens, followed by a `frame` — so the file that comes out is the same
-picture-by-picture record a hand-written script is, just at a finer grain (a
-`frame` after every single input, rather than only the ones worth a test
-assertion). Trim it by hand afterward the same way any other captured trace
-gets trimmed: delete the `frame` lines you don't care about, and the events
-between two you kept collapse into what actually mattered.
-
-The seed a live session draws from the clock is written first — a
-`Simple Domain: Beep` moment ([ref-structure.md](ref-structure.md#beep--t---t-game-dev))
-is a bare `\a` byte ahead of the frame it landed on, invisible in a listing
-but there in the bytes — so `domain run snake.domain < snake.script` replays
-*exactly* the session that was recorded, `random`/`pick` draws included, and
-diffs like any other golden file.
-
-It only does anything while playing: a replayed run (piped stdin, a test, the
-browser playground) never fires the events a script exists to capture, so
-`--record` on one leaves an empty file rather than an error — there is
-nothing wrong, there is just nothing to write down.
-
-### `--trace`, watching a game one Part at a time
-
-`expansion: visualize`'s stepper walks a linear pipeline of nodes, which a
-`Game Dev` program does not have — its "steps" are `Part` bodies, dispatched
-by a host loop across an event-driven run rather than a fixed chain. `--trace`
-is the answer sized to that: not a second stepper, one line per `Part` body
-run, to stderr, as a replayed game goes:
-
-```sh
-$ domain run snake.domain --trace < snake.script >/dev/null
-Part World -> {plane: {[0, 0]: ., [7, 11]: .}, body: [[4, 5], [4, 4], [4, 3]], dir: [0, 1], food: [2, 9], score: 0, over: false}
-Part Start -> {plane: {[0, 0]: ., [2, 9]: *, [4, 3]: o, [4, 4]: o, [4, 5]: o, [7, 11]: .}, …}
-Part Draw -> score 0
-┌────────────┐
-│............│
-…
-Part Every 150 -> {plane: {…}, body: [[4, 6], [4, 5], [4, 4]], …, score: 0, over: false}
-Part Draw -> score 0
-…
-```
-
-Each line names the `Part` exactly as it was written — `Part On "key q"`,
-`Part Every 150`, the same labels a script's `key`/`tick`/`reply` lines
-trigger — and what its body produced: the world for every role but `Draw`,
-whose picture is what a played session would have painted. A `Part` that
-fails prints `(failed)` rather than a value, so a broken body is visible on
-the line that broke rather than only in the error that follows.
-
-**Only a `Part`'s own run is a line**, not everything inside one. A `Part`'s
-body may itself hold a loop, a `Consider … Of` search, a `Shikigami` inlined
-at its call site — each opens and closes its own frame the same way a `Part`
-does, and none of those show up here. That is the deliberate difference from
-`--stats`, which reports every node at every depth: `--trace` answers "what
-did the game do," not "what did the interpreter do," and the two flags are
-not combined for the same reason `--stats` doesn't try to draw a picture.
 
 `build` only:
 
@@ -1585,16 +1512,6 @@ a self-contained static binary (under 2 MB). The Go toolchain must be on
 `PATH`; the Nix package wraps the binary so this is always true (see the
 [repository README](../README.md#install-with-nix)). Cross-compiling works
 the usual Go way: set `GOOS`/`GOARCH` before `domain build`.
-
-A [`Game Dev`](scopes.md) program is the one exception. It paints a terminal,
-so the throwaway module requires Bubble Tea and the binary is around 7.5 MB.
-The versions are pinned — generated from this repository's own `go.mod`, and
-written out with the repository's `go.sum`, so the build verifies the same
-hashes and resolves nothing. `--emit-go` puts those requirements in the file
-as a header comment, since the module itself lives in a directory you never
-see. Nothing about an ordinary build changes: a program with no scope line
-still gets the bare `go.mod` and the flags above, which is
-[asserted, not assumed](compiler.md).
 
 ## Examples
 

@@ -474,14 +474,9 @@ func localName(prog *ast.Program, word string) bool {
 // definedNames is every name a program's *statements* introduce, as opposed to
 // its Shikigami declarations.
 //
-// Two kinds, and both arrived with the `Game Dev` scope's first real program:
-//
-//   - A `Part` role marked as a definition (`Part Entity "Stamp":`) becomes a
-//     Shikigami, but only once the resolver has lowered it — so it is not in
-//     prog.Shikigamis here, and `Shikigami: Stamp` looks like vocabulary.
-//   - A `Simple Domain: For k in …` — or `For Each k In`, whose variable sits
-//     one word later in the phrase — names its own loop variable, which
-//     appears in the phrase for the same reason a Shikigami parameter does.
+// A `Simple Domain: For k in …` — or `For Each k In`, whose variable sits one
+// word later in the phrase — names its own loop variable, which appears in the
+// phrase for the same reason a Shikigami parameter does.
 //
 // Read off the statement rather than off the resolved program because this
 // test deliberately runs on source that may not resolve.
@@ -490,9 +485,6 @@ func definedNames(scope string, stmts []*ast.Statement) []string {
 	for _, s := range stmts {
 		if s == nil {
 			continue
-		}
-		if s.Keyword == "Part" && s.PartName != "" && prims.IsDefinitionRole(scope, s.PartRole) {
-			out = append(out, s.PartName)
 		}
 		if s.Op != nil && len(s.Op.Words) >= 2 && s.Op.Words[0] == "For" {
 			if s.Op.Words[1] == "Each" && len(s.Op.Words) >= 3 {

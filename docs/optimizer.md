@@ -522,8 +522,7 @@ the usual fix is to stop writing the global.
 ## Stages that draw from the stream
 
 `random`, `randomf` and `pick` read from the run's
-[seeded stream](ref-builtins-chance.md), and `frame` and `elapsed` read its
-clock, and `pending` reads the table of requests still out. All six answer
+[seeded stream](ref-builtins-chance.md). All three answer
 differently on two identical inputs, which is the one thing every pass in this
 catalog assumes cannot happen.
 
@@ -544,12 +543,9 @@ order:
 `--explain` says so plainly. `Map Each Using: (n) -> n * 2` followed by `Max`
 reports the fusion; the same pair with `(n) -> n * random(1000)` reports no
 optimizations applied, and the program prints the same number with and without
-`--no-optimize` — which is the property that matters, since a
-[replayed game](scopes.md) is only reproducible if the stream is.
-
-This is why the cost is worth paying rather than papering over. A game's
-frames are its test output, and a rewrite that quietly changed how many times
-a die was rolled would change every frame after it — a diff nobody could read
+`--no-optimize` — which is the property that matters, since a run is only
+reproducible if the stream is. A rewrite that quietly changed how many times a
+die was rolled would change every answer after it — a diff nobody could read
 against a program nobody had changed.
 
 ## Local bindings and node lists

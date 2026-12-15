@@ -55,36 +55,34 @@ func BuildBinaryWith(goSrc, outPath string, cfg BuildConfig) error {
 	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(goSrc), 0o644); err != nil {
 		return err
 	}
-	// What the program imports decides what it is built with. A program that
-	// names no module gets the bare go.mod and the flags this backend has
-	// always used; one that does gets the repository's own requirements and
-	// hashes. See codegen/deps.go.
-	gomod, gosum, err := moduleFiles(goSrc)
-	if err != nil {
+	// An emitted program depends only on the standard library, so it is
+	// built as a bare module with no go.sum and nothing to fetch.
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(bareGoMod), 0o644); err != nil {
 		return err
-	}
-	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
-		return err
-	}
-	if gosum != "" {
-		if err := os.WriteFile(filepath.Join(dir, "go.sum"), []byte(gosum), 0o644); err != nil {
-			return err
-		}
 	}
 
 	cmd := exec.Command(goTool, buildArgs(absOut, cfg)...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), buildEnv(gosum != "", cfg)...)
+	cmd.Env = append(os.Environ(), buildEnv(cfg)...)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("go build failed: %w\n%s", err, out)
 	}
 	return nil
 }
 
+// modulePath is what an emitted program calls itself. It is not published
+// anywhere and nothing imports it; it exists because a module needs a name.
+const modulePath = "domainprog"
+
+// bareGoMod is the module file every emitted program is built with, unchanged
+// since the backend's first commit. Every byte of it is load bearing: see
+// TestBuildInputsAreUnchanged.
+const bareGoMod = "module " + modulePath + "\n\ngo 1.22\n"
+
 // buildArgs and buildEnv are the toolchain invocation, split out so that the
-// promise they carry can be tested rather than merely intended: a program that
-// names no module is built with the same arguments and the same environment
-// this backend has always used. See TestStdlibBuildInputsAreUnchanged.
+// promise they carry can be tested rather than merely intended: a program is
+// built with the same arguments and the same environment this backend has
+// always used. See TestBuildInputsAreUnchanged.
 
 func buildArgs(absOut string, cfg BuildConfig) []string {
 	args := []string{"build", "-trimpath", "-ldflags", "-s -w"}
@@ -92,16 +90,6 @@ func buildArgs(absOut string, cfg BuildConfig) []string {
 	return append(args, "-o", absOut, ".")
 }
 
-func buildEnv(modules bool, cfg BuildConfig) []string {
-	env := []string{"CGO_ENABLED=0"}
-	if modules {
-		// -mod=mod lets the toolchain settle the generated go.mod — mark an
-		// indirect requirement direct, drop one the program does not reach.
-		// Everything it needs is already in the module cache and in the
-		// go.sum written beside it, so nothing is fetched. A stdlib-only
-		// build never sets this, which is what keeps its command line the one
-		// bench/ measured.
-		env = append(env, "GOFLAGS=-mod=mod")
-	}
-	return append(env, cfg.Env...)
+func buildEnv(cfg BuildConfig) []string {
+	return append([]string{"CGO_ENABLED=0"}, cfg.Env...)
 }

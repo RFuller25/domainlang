@@ -104,17 +104,6 @@ type Import struct {
 	Pos    token.Position
 }
 
-// typeValuedArgs are the argument names whose value is a written type.
-//
-// Argument shape has always followed the name in this language — `Using:`
-// takes a lambda, `From:` takes a list of channel names, `Seed:` takes an
-// expression — so a name that takes a type is the same convention rather than
-// a new one. The set is closed and small.
-var typeValuedArgs = map[string]bool{"Into": true}
-
-// TypeValuedArg reports whether an argument of this name is written as a type.
-func TypeValuedArg(name string) bool { return typeValuedArgs[name] }
-
 // Param is a typed Shikigami parameter, e.g. `k: Int` or
 // `p: (Int) -> Bool`.
 type Param struct {
@@ -198,23 +187,12 @@ type Statement struct {
 	Keyword         string // e.g. "Cursed Energy", "Domain Expansion"; "" until inferred
 	KeywordInferred bool   // the source wrote no keyword; Keyword was recovered from Op
 
-	ChannelName string // for `Channel "name":` statements; "" otherwise
-	PartName    string // for `Part "1":` statements; "" otherwise
-	// PartRole is the optional role word on a Part — the `World` in
-	// `Part World:`. Empty for the unroled `Part "1":`, which is the only
-	// shape the `Advent of Code` scope permits. What roles exist, and what
-	// each one's body must be, belongs to the scope rather than to the
-	// parser: this records only what was written.
-	PartRole string
-	// PartArg is the Part's argument, when it has one: the label of
-	// `Part "1":` or `Part Entity "Creep":`, or the number of
-	// `Part Every 120:`. PartName carries the label too, unchanged, so
-	// nothing that already reads it has to learn about this.
-	PartArg *PartArg
-	Op      *Operation   // the inline operation phrase (nil for a pure block opener)
-	Args    []*Arg       // named arguments from an indented block (Mode:, Using:)
-	Binds   []*Binding   // `Consider x As/Of …` lines from an indented block
-	Block   []*Statement // an indented sub-pipeline (mutually exclusive with Args)
+	ChannelName string       // for `Channel "name":` statements; "" otherwise
+	PartName    string       // for `Part "1":` statements; "" otherwise
+	Op          *Operation   // the inline operation phrase (nil for a pure block opener)
+	Args        []*Arg       // named arguments from an indented block (Mode:, Using:)
+	Binds       []*Binding   // `Consider x As/Of …` lines from an indented block
+	Block       []*Statement // an indented sub-pipeline (mutually exclusive with Args)
 	// Decls are the global declarations on a `Cursed Object:` (declare) or
 	// `Cursed Tool:` (assign) statement, written either on the keyword's own
 	// line or as a run of lines in its indented block.
@@ -235,31 +213,9 @@ type Statement struct {
 	Pos     token.Position
 }
 
-// PartArg is the argument written after a Part's role: a quoted label or a
-// number. Exactly one of the two forms is set and IsInt says which — a label
-// of "120" and the number 120 are different arguments, and a role that wants
-// one must not silently accept the other.
-type PartArg struct {
-	Text  string
-	Int   int64
-	IsInt bool
-	Pos   token.Position
-}
-
 // PartDescription names a Part the way its source line reads, for a message.
-// `Part "1"` for the unroled form, `Part Draw` for a bare role, `Part Every
-// 120` for one with an argument.
 func (s *Statement) PartDescription() string {
-	switch {
-	case s.PartRole == "":
-		return fmt.Sprintf("Part %q", s.PartName)
-	case s.PartArg == nil:
-		return "Part " + s.PartRole
-	case s.PartArg.IsInt:
-		return fmt.Sprintf("Part %s %d", s.PartRole, s.PartArg.Int)
-	default:
-		return fmt.Sprintf("Part %s %q", s.PartRole, s.PartArg.Text)
-	}
+	return fmt.Sprintf("Part %q", s.PartName)
 }
 
 // Operation is a parsed operation phrase: the text after a keyword's colon.
@@ -347,15 +303,6 @@ type IdentArg struct{ Value string }
 type IdentListArg struct{ Values []string } // e.g. From: moves, stacks
 type LambdaArg struct{ Lambda *Lambda }
 
-// TypeArg is an argument written as a *type* rather than a value —
-// `Into: {score: Int}`.
-//
-// It exists because decoding is not symmetrical with encoding. A value can
-// always be written out; reading one in needs the program to say what it
-// expects, because there is no dynamic value in this language to decode onto
-// and then inspect. The type is the contract.
-type TypeArg struct{ Type *TypeExpr }
-
 // CaseArg is `Case: <tag> "<template>"` — one alternative of a Match Pattern
 // that accepts several line shapes. The tag names which one matched; the
 // argument may repeat, and order is priority order.
@@ -370,7 +317,6 @@ func (FloatArg) argValue()     {}
 func (IdentArg) argValue()     {}
 func (IdentListArg) argValue() {}
 func (LambdaArg) argValue()    {}
-func (TypeArg) argValue()      {}
 func (CaseArg) argValue()      {}
 
 // Lambda is `(params) -> body`, the only construct that crosses into the

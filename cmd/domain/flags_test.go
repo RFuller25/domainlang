@@ -110,7 +110,7 @@ func TestSmallParsers(t *testing.T) {
 	if _, _, err := parseBuildArgs([]string{"p", "-o"}); err == nil || err.Error() != "-o requires a path" {
 		t.Errorf("build: %v", err)
 	}
-	if _, _, err := parseRunArgs([]string{"p", "--record"}); err == nil || err.Error() != "--record requires a path" {
+	if _, _, err := parseRunArgs([]string{"p", "--record"}); err == nil || err.Error() != `unknown flag "--record"` {
 		t.Errorf("run: %v", err)
 	}
 	if _, _, err := parseFmtArgs([]string{"-x"}); err == nil || err.Error() != `unknown flag "-x" for fmt` {

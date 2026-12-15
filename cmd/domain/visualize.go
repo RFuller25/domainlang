@@ -159,7 +159,7 @@ func (spec recordSpec) record() (*traceView, error) {
 		BaseDir: filepath.Dir(spec.path),
 		Trace:   rec,
 	}
-	_, runErr := interp.RunScoped(pipe, ctx)
+	_, runErr := interp.Run(pipe, ctx)
 
 	return &traceView{
 		path:     spec.path,
@@ -179,11 +179,6 @@ func Visualize(path string, opts visualizeOptions, stdin io.Reader, stdout, stde
 	// re-record picks up an edited program rather than the one loaded here.
 	pipe, _, err := loadForVisualize(path, opts.Optimize)
 	if err != nil {
-		fmt.Fprintf(stderr, "domain: %v\n", err)
-		return 1
-	}
-	if err := refuseUnlessOnePipeline(pipe.Scope, "visualize",
-		"step through a run and watch one value change shape"); err != nil {
 		fmt.Fprintf(stderr, "domain: %v\n", err)
 		return 1
 	}

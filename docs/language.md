@@ -1045,8 +1045,7 @@ Reveal: stdout
 
 The `Using:` lambda is evaluated again each time the loop statement itself
 runs. So when a `For Each` sits inside another loop, it walks the list as it
-is on that lap — which is what a game needs when its list of entities grows
-and shrinks from tick to tick.
+is on that lap, however much it has grown or shrunk since.
 
 ### Loops and channels
 

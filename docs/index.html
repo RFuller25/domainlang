@@ -438,7 +438,7 @@
   .btn svg.i { width: 15px; height: 15px; }
   .btn[disabled] { opacity: 0.55; cursor: default; }
 
-  /* ---- Program gallery (examples / challenges / games) ---- */
+  /* ---- Program gallery (examples / challenges) ---- */
   article .program {
     margin: 0 0 2em; padding: 4px 22px 18px; border: 1px solid var(--border); border-radius: 14px;
     scroll-margin-top: calc(var(--header-h) + 16px);
@@ -1095,10 +1095,7 @@ const DOCS = [
   { id: "playground",      kind: "playground",         title: "Playground",          desc: "Run Domain in the browser", group: "Introduction" },
   { id: "examples",        kind: "gallery",            title: "Examples",            desc: "21 annotated programs", group: "Programs", galleryGroup: "examples" },
   { id: "challenges",      kind: "gallery",            title: "Challenges",          desc: "13 classic problems", group: "Programs", galleryGroup: "challenges" },
-  { id: "games",           kind: "gallery",            title: "Games",               desc: "6 whole games", group: "Programs", galleryGroup: "games" },
   { id: "scopes",          file: "scopes.md",          title: "Innate Domain",       desc: "What kind of program this is", group: "Reference" },
-  { id: "game-dev",        file: "game-dev.md",        title: "Game Dev",            desc: "Writing a game, step by step", group: "Reference" },
-  { id: "ref-game-parts",  file: "ref-game-parts.md",  title: "· Part roles",        desc: "The Game Dev scope's blocks", group: "Reference" },
   { id: "language",        file: "language.md",        title: "Language reference",  desc: "Source structure & keywords", group: "Reference" },
   { id: "primitives",      file: "primitives.md",      title: "Primitives",          desc: "The reference, by keyword class", group: "Reference" },
   { id: "ref-sources",     file: "ref-sources.md",     title: "· Sources",           desc: "Cursed Energy", group: "Reference" },
@@ -1118,7 +1115,7 @@ const DOCS = [
   { id: "ref-builtins-bits",        file: "ref-builtins-bits.md",        title: "· Bit builtins",     desc: "Bits, logic, number theory", group: "Reference" },
   { id: "ref-builtins-records",     file: "ref-builtins-records.md",     title: "· Record & grid builtins",  desc: "Records, grids, points, sparse", group: "Reference" },
   { id: "ref-builtins-view",        file: "ref-builtins-view.md",        title: "· View builtins",    desc: "Drawing a frame", group: "Reference" },
-  { id: "ref-builtins-chance",      file: "ref-builtins-chance.md",      title: "· Chance & clock",   desc: "random, pick, frame, elapsed", group: "Reference" },
+  { id: "ref-builtins-chance",      file: "ref-builtins-chance.md",      title: "· Chance",          desc: "random, randomf, pick", group: "Reference" },
   { id: "aoc-toolbox",     file: "aoc-toolbox.md",     title: "AoC toolbox",         desc: "Classic helpers, mapped", group: "Reference" },
   { id: "aoc-gaps",        file: "aoc-gaps.md",        title: "Known limits",        desc: "What Domain cannot do", group: "Reference" },
   { id: "data-model",      file: "data-model.md",      title: "Data model",          desc: "Value & type model", group: "Reference" },
@@ -1145,9 +1142,7 @@ const DOC_ANIM = {
   "playground":      { fx: "simple",    color: "#4ade80", kanji: "簡易領域",   name: "Simple Domain",             tag: "a small domain of your own — run anything, right here." },
   "examples":        { fx: "curtain",   color: "#f59e0b", kanji: "帳",         name: "Curtain",                   tag: "twenty-one programs, drawn back one at a time." },
   "challenges":      { fx: "blade",     color: "#ef4444", kanji: "呪具",       name: "Cursed Tool",               tag: "thirteen classics — pick one up and swing." },
-  "games":           { fx: "curtain",   color: "#22c55e", kanji: "領域",       name: "Domain",                    tag: "six worlds, each with its own rules." },
   "scopes":          { fx: "bind",      color: "#eab308", kanji: "生得領域",   name: "Innate Domain",             tag: "the kind of program this is, decided in one line." },
-  "game-dev":        { fx: "simple",    color: "#22c55e", kanji: "簡易領域",   name: "Simple Domain",             tag: "a world, the events that change it, and a frame." },
   "primitive-index": { fx: "bind",      color: "#8b5cf6", kanji: "天与呪縛",   name: "Heavenly Restriction",      tag: "the whole vocabulary, bound to one page." },
   "language":        { fx: "speech",    color: "#facc15", kanji: "呪言",       name: "Cursed Speech",             tag: "every keyword is a command reality obeys." },
   "primitives":      { fx: "shadows",   color: "#818cf8", kanji: "十種影法術", name: "Ten Shadows Technique",     tag: "summon the piece built for the job." },

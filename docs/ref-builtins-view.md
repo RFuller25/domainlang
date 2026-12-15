@@ -136,8 +136,7 @@ a program names a colour and gets the reader's own palette rather than a guess
 at it.
 
 **Styling never changes geometry.** Layout is computed once, and styling only
-decides how a run of text is drawn — which is what lets the same frame be
-compared whether it was played or replayed.
+decides how a run of text is drawn.
 
 ```domain run
 Cursed Energy: stdin
@@ -253,19 +252,14 @@ Reveal: stdout
 
 `Reveal` never shows the colour — it writes a View with no styling at all,
 the same rule the next section covers — so this prints exactly what the
-unstyled example above does. The colour is there and reaches a played
-terminal, and the same board diffs identically in a replay either way, since
-layout — where every character lands — never depends on style. That is what
-`towerdef` uses `style` on its score line for already, one panel at a time;
-a styled board is the same idea over every cell of one at once, for a game
-whose picture is more than one colour of glyph — a health bar, a highlighted
-tile, a piece distinguished from the well it is falling into.
+unstyled example above does, since layout — where every character lands —
+never depends on style.
 
 ## How a View prints
 
 `Reveal` writes the picture with **no styling at all**, and trims the trailing
 spaces from every line. Both are for the same reason: what goes to a pipe is
-what a test diffs, and a frame carrying escape codes — or invisible trailing
+what a test diffs, and a picture carrying escape codes — or invisible trailing
 whitespace an editor might strip — would be a different string for reasons
 that have nothing to do with the program.
 
@@ -306,7 +300,3 @@ something meaningless: it describes a picture rather than a value.
 ```domain
 Using: (w) -> tojson(text("hi"))     # refused
 ```
-
-Reading JSON *in* needs a declared type and so is a stage rather than a
-builtin — see
-[`Convert From JSON`](ref-coercions.md#convert-from-json--text---t-game-dev).

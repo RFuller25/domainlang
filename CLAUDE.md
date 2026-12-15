@@ -42,8 +42,6 @@ they exist in both repos; always run them from DEV.
   iterating, run the packages you touched; run `go test ./...` before merging.
   `docs/` has drift tests that fail when a documented key, flag or command and
   the code disagree — change both together.
-- Anything that runs whole programs must link the Game Dev host:
-  `_ "domain/game"` (see `interp/scoped_test.go`).
 - The editor's background analysis and the program runner share package-level
   front-end state; take `frontEndMu` around lex/parse/resolve on the event loop.
 

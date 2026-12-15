@@ -110,13 +110,8 @@ func (m devModel) runProgram() (tea.Model, tea.Cmd) {
 		prev = m.lastRun.done
 	}
 	m.monitor = newDevMonitor(m.runSeq, m.path, live, outBuf, prog, prev)
-	// The loops the run is inside, for the monitor's progress bars. A program
-	// whose Innate Domain has a host of its own runs that host's way, and the
-	// monitor draws nothing for it — the same rule `domain run` keeps.
-	var loops *ir.Progress
-	if !interp.HasOwnHost(pipe) {
-		loops = ir.NewProgress()
-	}
+	// The loops the run is inside, for the monitor's progress bars.
+	loops := ir.NewProgress()
 	m.monitor.loops = loops
 	m.lastRun = m.monitor
 
@@ -135,7 +130,7 @@ func (m devModel) runProgram() (tea.Model, tea.Cmd) {
 		defer prims.WatchForeignRuns(rec.ForeignRan)()
 
 		ctx := &ir.Context{Stdout: outBuf, BaseDir: dir, Trace: interrupt, Progress: loops}
-		_, runErr := interp.RunScoped(pipe, ctx)
+		_, runErr := interp.Run(pipe, ctx)
 		out := outBuf.String()
 		return devRunDoneMsg{result: devRunResult{
 			gen:         gen,
