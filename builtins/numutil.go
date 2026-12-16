@@ -422,12 +422,17 @@ func gcdInt(a, b int64) int64 {
 	return a
 }
 
-// lcmInt is the non-negative least common multiple; lcm(a, 0) = 0.
-func lcmInt(a, b int64) int64 {
+// lcmInt is the non-negative least common multiple; lcm(a, 0) = 0. A result
+// past the largest Int is an error rather than a wrapped number.
+func lcmInt(a, b int64) (int64, error) {
 	if a == 0 || b == 0 {
-		return 0
+		return 0, nil
 	}
-	return absInt(a / gcdInt(a, b) * b)
+	q, r := absInt(a/gcdInt(a, b)), absInt(b)
+	if q < 0 || r < 0 || q > math.MaxInt64/r {
+		return 0, fmt.Errorf("lcm: lcm(%d, %d) overflows Int", a, b)
+	}
+	return q * r, nil
 }
 
 // modPow computes base^exp mod m by binary exponentiation. The exponent must

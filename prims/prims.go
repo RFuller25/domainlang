@@ -243,6 +243,19 @@ func (a ArgSet) Ident(name string) (string, bool) {
 	return "", false
 }
 
+// Mode reads the Mode: argument, matched without regard to case: the result
+// is the canonical spelling from modes when one matches, or the name as
+// written (for the caller's unknown-mode error) when none does.
+func (a ArgSet) Mode(modes ...string) (string, bool) {
+	name, ok := a.Ident("Mode")
+	for _, m := range modes {
+		if strings.EqualFold(name, m) {
+			return m, ok
+		}
+	}
+	return name, ok
+}
+
 // Idents returns a list of identifiers for an argument, accepting both a single
 // ident (From: a) and a comma-separated list (From: a, b).
 func (a ArgSet) Idents(name string) ([]string, bool) {
@@ -1030,7 +1043,12 @@ func (r *resolver) unknownOpMessage(stmt *ast.Statement) string {
 		raw = stmt.Op.Raw
 	}
 	if len(known) == 0 {
-		return fmt.Sprintf("unknown keyword %q (no primitives registered for it in v0.1)", stmt.Keyword)
+		for _, p := range r.prims {
+			if strings.EqualFold(p.Keyword, stmt.Keyword) {
+				return fmt.Sprintf("unknown keyword %q; keywords are capitalized: %s", stmt.Keyword, p.Keyword)
+			}
+		}
+		return fmt.Sprintf("unknown keyword %q", stmt.Keyword)
 	}
 	slices.Sort(known)
 	return fmt.Sprintf("unknown operation %q under %q; known operations: %s",
@@ -1061,6 +1079,23 @@ func hasModifier(op *ast.Operation, m string) bool {
 		}
 	}
 	return false
+}
+
+// sortDescending reads a sort's direction: the `, Descending` modifier, or
+// `Mode: Ascending` / `Mode: Descending` (any case).
+func sortDescending(op *ast.Operation, args ArgSet, prim string, pos token.Position) (bool, error) {
+	mode, ok := args.Mode("Ascending", "Descending")
+	switch {
+	case !ok:
+		return hasModifier(op, "Descending"), nil
+	case mode == "Descending":
+		return true, nil
+	case mode == "Ascending" && !hasModifier(op, "Descending"):
+		return false, nil
+	case mode == "Ascending":
+		return false, &ResolveError{Pos: pos, Msg: prim + ": `, Descending` and `Mode: Ascending` disagree; keep one"}
+	}
+	return false, &ResolveError{Pos: pos, Msg: fmt.Sprintf("%s: unknown Mode %q (Ascending, Descending)", prim, mode)}
 }
 
 func typeErr(pos token.Position, prim string, want, got *ir.Type) error {

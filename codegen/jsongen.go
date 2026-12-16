@@ -19,7 +19,7 @@ func (g *gen) jsonFunc(t *ir.Type) string {
 	name := fmt.Sprintf("dmJSON%d", len(g.fmtFns)+1)
 	g.fmtFns[key] = name
 	goT := g.goType(t)
-	g.helper("dmJSONString", declJSONString, "strconv")
+	g.helper("dmJSONString", declJSONString, "strings")
 	body := g.jsonBody(t, "v")
 	g.imp("strings")
 	g.decls = append(g.decls, fmt.Sprintf(`func %s(v %s) string {
@@ -70,7 +70,7 @@ func (g *gen) jsonBody(t *ir.Type, expr string) string {
 			if i > 0 {
 				out += "\tsb.WriteByte(',')\n"
 			}
-			out += fmt.Sprintf("\tsb.WriteString(%s(%s.F%d))\n", fn, expr, i)
+			out += fmt.Sprintf("\tsb.WriteString(%s(%s.%s))\n", fn, expr, tupleField(i))
 		}
 		// A tuple is a JSON array, so it closes with a bracket. It read ']'
 		// as '}' until a game decoded one back, which nothing did while the
@@ -118,10 +118,9 @@ func (g *gen) jsonBody(t *ir.Type, expr string) string {
 	panic(failf("%s has no JSON form", t))
 }
 
-// declJSONString quotes a string the way encoding/json does. strconv.Quote is
-// Go's escaping, not JSON's, and the two differ — so this is the small subset
-// that matters rather than a call to a package the emitted program would
-// otherwise not need.
+// declJSONString quotes a string for JSON exactly as ir.writeJSONString does:
+// quote, backslash and \n \r \t escaped, other control characters as \u00XX,
+// everything else (<, >, & included) written as it is.
 const declJSONString = `func dmJSONString(s string) string {
 	var b strings.Builder
 	b.WriteByte('"')

@@ -109,7 +109,7 @@ from 0. Full function reference: [ref-builtins-list.md](ref-builtins-list.md).
 | every ordering, every subset | [`Permutations`](ref-expansions.md#permutations--listt---listlistt), [`Subsets`](ref-expansions.md#subsets--listt---listlistt) | — |
 | sort lists-nested-in-lists written as text | [`Sort Nested`](ref-expansions.md#sort-nested--listtext---listtext) | [`nestedcmp`](ref-builtins-text.md#nested-lists-written-as-text) |
 | rows to columns | [`Transpose`](ref-transforms-grid.md#transpose--gridt---gridt--listlistt---listlistt) | [`transpose`](ref-builtins-list.md#first-order-list-operations) |
-| pair two lists element by element | [`Zip`](ref-reductions.md#zip--channel-consumer---lista-b) | [`zip`](ref-builtins-list.md#first-order-list-operations) |
+| pair two lists element by element | [`Zip`](ref-reductions.md#zip--channel-consumer---lista-b) (two channels) | [`zip`](ref-builtins-list.md#first-order-list-operations) |
 | running totals, or any running state | [`Scan`](ref-transforms.md#scan--listt--seed--acc-t---acc---listacc) | — |
 | change the element at one position | — | [`set`](ref-builtins-list.md#changing-a-list) |
 
@@ -120,7 +120,7 @@ from 0. Full function reference: [ref-builtins-list.md](ref-builtins-list.md).
 | total, product, largest, smallest | [`Sum`](ref-reductions.md#sum--listint---int), [`Product`](ref-reductions.md#max--min--product--listint---int), [`Max`](ref-reductions.md#max--min--product--listint---int), [`Min`](ref-reductions.md#max--min--product--listint---int) | [`sum`](ref-builtins-list.md#the-numbers-in-a-list), [`product`](ref-builtins-list.md#the-numbers-in-a-list), [`max`](ref-builtins-list.md#the-numbers-in-a-list), [`min`](ref-builtins-list.md#the-numbers-in-a-list) |
 | total of a value computed from each element | [`Sum By`](ref-reductions.md#sum-by--product-by--listt--t---int---int), [`Product By`](ref-reductions.md#sum-by--product-by--listt--t---int---int) | — |
 | the element with the largest / smallest key | [`Max By`](ref-reductions.md#min-by--max-by--listt--t---k---t-k-ordered), [`Min By`](ref-reductions.md#min-by--max-by--listt--t---k---t-k-ordered) | — |
-| the `k` largest | [`Select Top K`](ref-reductions.md#select-top-k--listint---listint-or---int-with--sum) | — |
+| the first `k` (the `k` largest, after a descending `Sort`) | [`Select Top K`](ref-reductions.md#select-top-k--listint---listint-or---int-with--sum) | — |
 | total each sub-list | [`Sum Each Group`](ref-reductions.md#sum-each-group--listlistint---listint) | — |
 | join text with a separator | [`Join`](ref-reductions.md#join--listtext---text) | [`textjoin`](ref-builtins-text.md#text) |
 | anything else, carrying a state | [`Fold`](ref-reductions.md#fold--listt--seed--acc-t---acc---acc), [`Reduce`](ref-reductions.md#reduce--listt--t-t---t---t) | — |

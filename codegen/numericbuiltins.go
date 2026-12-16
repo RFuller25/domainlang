@@ -43,7 +43,7 @@ func init() {
 	for name, f := range map[string]builtins.EmitFunc{
 		"sign":      viaHelper("dmSign", integer, helperDecl{"dmSign", declSign, nil}),
 		"gcd":       viaHelper("dmGcd", integer, absDecl, gcdDecl),
-		"lcm":       viaHelper("dmLcm", integer, absDecl, gcdDecl, helperDecl{"dmLcm", declLcm, nil}),
+		"lcm":       viaHelper("dmLcm", integer, failDecl, absDecl, gcdDecl, helperDecl{"dmLcm", declLcm, []string{"math"}}),
 		"modpow":    viaHelper("dmModPow", integer, failDecl, mulModDecl, helperDecl{"dmModPow", declModPow, nil}),
 		"modinv":    viaHelper("dmModInv", integer, failDecl, mulModDecl, helperDecl{"dmModInv", declModInv, nil}),
 		"isqrt":     viaHelper("dmISqrt", integer, failDecl, helperDecl{"dmISqrt", declISqrt, []string{"math"}}),

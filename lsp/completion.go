@@ -294,7 +294,7 @@ func bareOperationItems() []map[string]any {
 				"label":         phrase,
 				"kind":          kindFunction,
 				"detail":        prim.Keyword + " — " + doc.Signature,
-				"documentation": md(doc.Summary + "\n\nThe `" + prim.Keyword + ":` keyword is optional.\n\n_See primitives.md#" + doc.DocAnchor + "_"),
+				"documentation": md(doc.Summary + "\n\nThe `" + prim.Keyword + ":` keyword is optional.\n\n_See " + doc.DocRef() + "_"),
 				"insertText":    phrase,
 				"sortText":      sortKey(len(statementKeywords) + i),
 			})
@@ -319,7 +319,7 @@ func primitiveItems(keyword string) []map[string]any {
 				"label":         phrase,
 				"kind":          kindFunction,
 				"detail":        doc.Signature,
-				"documentation": md(doc.Summary + "\n\n_See primitives.md#" + doc.DocAnchor + "_"),
+				"documentation": md(doc.Summary + "\n\n_See " + doc.DocRef() + "_"),
 				"insertText":    phrase,
 				"sortText":      sortKey(i),
 			})

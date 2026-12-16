@@ -9,19 +9,21 @@ rests on, and why these three are treated specially by all of them.
 
 | Builtin | Type | Meaning |
 |---|---|---|
-| `random(n)` | `Int -> Int` | A value in `[0, n)`. |
-| `randomf()` | `-> Float` | A value in `[0, 1)`. |
-| `pick(xs)` | `List<T> \| Set<T> -> T` | One element, drawn from the stream. |
+| `random(n)` | `Int -> Int` | A whole number from 0 to `n - 1`, each equally likely. `n` must be at least 1; `random(0)` stops the program. |
+| `randomf()` | `-> Float` | A Float from 0 up to but not including 1, with 53 random bits. |
+| `pick(xs)` | `List<T> \| Set<T> -> T` | One element, each equally likely. From a Set it chooses by position in insertion order. An empty List or Set stops the program. |
 
 ## The stream is seeded
 
-A language this careful about determinism has randomness because the sequence
-is a **pure function of a seed**, and the seed is a constant. So a test gives
-the same answer every time it runs, and a run that went wrong can be
-reproduced exactly.
+Every run of a program draws from one stream of pseudo-random numbers, and
+`domain run` always starts that stream from the same seed. The sequence is a
+pure function of that seed, so a program prints the same "random" values every
+time it runs, a test gives the same answer every time, and a run that went
+wrong can be reproduced exactly.
 
-That is why the example below prints the same numbers on your machine as it
-does here:
+Each call takes the next values from the stream, so what a call returns
+depends on how many values were drawn before it. The example below prints the
+same numbers on your machine as it does here:
 
 ```domain run
 Cursed Energy: stdin
@@ -33,6 +35,25 @@ Reveal: stdout
 ```
 ```output
 [65, 19, 90]
+```
+
+All three builtins share the one stream. Here one record draws from each:
+
+```domain run
+# Every run starts from the same seed, so these numbers are the same each time.
+Cursed Energy: stdin
+Shikigami: Lines
+Cursed Technique: Apply
+    Using: (ls) -> {die: random(6), percent: random(100), unit: randomf(), choice: pick(ls), from_set: pick(toset(ls))}
+Reveal: stdout
+```
+```input
+red
+green
+blue
+```
+```output
+{die: 5, percent: 19, unit: 0.9710027535867962, choice: blue, from_set: red}
 ```
 
 The generator is splitmix64. It is mirrored exactly in the compiled backend,
@@ -57,10 +78,24 @@ a,b,c,d,e
 aea
 ```
 
-`random(n)` maps the stream onto a range by rejection rather than by a modulo.
-A modulo is one instruction and is *slightly* biased when `n` does not divide
-2⁶⁴ — and a board that never places anything in its last column is a bug
-somebody spends an evening on.
+`random(n)` maps the stream onto a range by rejection sampling rather than by
+a remainder. A remainder is slightly biased when `n` does not divide 2⁶⁴: the
+low values come up a little more often than the high ones.
+
+`random` with a count below 1, and `pick` on an empty List or Set, stop the
+program:
+
+```domain ignore
+Cursed Energy: stdin
+Shikigami: Lines
+Cursed Technique: Apply
+    Using: (ls) -> random(length(ls) - 1)
+Reveal: stdout
+```
+
+With the one-line input `only`, this stops with
+`random() needs a count above zero, got 0 (in Apply)`. The empty-list case
+reads `pick() has nothing to choose from: the list is empty`.
 
 ## What they cost
 

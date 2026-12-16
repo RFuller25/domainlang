@@ -733,7 +733,11 @@ func (g *gen) emitKeyedExtremum(n *ir.Node, in string) string {
 	beats := asUnsupported1(n, "", func() string { return g.keyBeats(n.Prim, keyT, k, bestK) })
 	g.wl("if len(%s) == 0 {", in)
 	g.in()
-	g.wl(`dmFail("%s of an empty list is undefined")`, n.Prim)
+	label, _ := n.Meta["label"].(string)
+	if label == "" {
+		label = n.Prim
+	}
+	g.wl(`dmFail("%s of an empty list is undefined")`, label)
 	g.out()
 	g.wl("}")
 	g.wl("var %s %s", v, elemGo)

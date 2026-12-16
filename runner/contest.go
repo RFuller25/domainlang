@@ -1,9 +1,10 @@
 package runner
 
-// Racing a Domain program against a program in another language.
+// Racing programs against each other: mahoraga's candidates, or a Domain
+// program against one in another language.
 //
-// `domain expansion: battle` publishes a head-to-head number, which is the
-// most contestable thing this repo produces — so the two sides are measured by
+// A head-to-head number is the most contestable thing this repo produces — so
+// the sides are measured by
 // exactly the same code as everything else here: both subprocesses, both
 // reading the input as a redirected regular file, best of N interleaved so
 // drift lands on both. The only difference between a contestant that is a

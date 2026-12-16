@@ -25,9 +25,14 @@ may use them for your own `Shikigami`.
 |---|---|
 | `Advent of Code` | Puzzle input in, answer out: the pipeline Domain was designed around. |
 
-`Advent of Code` has no short spelling. `Innate Domain: aoc` is an error,
-because `aoc` is a common name for a *library* — and a library is imported
-with [`Inherited Technique:`](#the-rules), which is what the error suggests.
+The name is matched without regard to case, so `advent of code` is the same
+scope. It has no short spelling: `Innate Domain: aoc` is an error, because
+`aoc` is a common name for a *library* — and a library is imported with
+[`Inherited Technique:`](#the-rules):
+
+```text
+domain: prog.domain: 1:1: unknown Innate Domain "aoc"; the ones this build has are: Advent of Code
+```
 
 Declaring it explicitly changes nothing at all:
 
@@ -66,15 +71,24 @@ Reveal: stdout
 ## The rules
 
 **One per program.** A second `Innate Domain:` is an error naming where the
-first one was, rather than the last line quietly winning.
+first one was, rather than the last line quietly winning:
+
+```text
+domain: prog.domain: 2:1: a program has one Innate Domain, and "Advent of Code" is already declared at 1:1
+```
+
+**A name and nothing else.** The line takes no arguments and no indented
+body.
 
 **Hoisted, like a Shikigami definition.** Where the line sits in the file does
-not matter. By convention it goes first, because it is the thing a reader most
-needs to know before reading anything else.
+not matter: it applies to the whole file. By convention it goes first, because
+it is the thing a reader most needs to know before reading anything else.
 
-**The keyword is required.** A bare `Advent of Code` line is an operation
-phrase, not a declaration — the same rule `Inherited Technique:` lives under,
-and for the same reason.
+**The keyword is required.** A bare `Advent of Code` line is not a
+declaration. It is read as a pipeline stage — away from the first line that
+is an error, `cannot infer a keyword for "Advent of Code": no operation
+matches this phrase`. The same rule `Inherited Technique:` lives under, and
+for the same reason.
 
 **Not a file path.** An `Innate Domain` names a scope this build has. To load
 a library of your own Shikigami, use
@@ -88,4 +102,14 @@ Inherited Technique: aoc        # a library of Shikigami to load
 An `Innate Domain:` naming something this build does not have is an error at
 that line, listing what it does have. `domain expansion: lint` goes
 further: if the name is a library on the search path, it says so, names the
-keyword you meant, and offers the one-word fix.
+keyword you meant, and offers the one-word fix:
+
+```text
+error[name]: unknown Innate Domain "aoc"
+  --> prog.domain:1:1
+   1 | Innate Domain: aoc
+     | ^^^^^^^^^^^^^
+  help: "aoc" is a library, not an Innate Domain — did you mean `Inherited Technique: aoc`?
+  note: `Innate Domain:` now declares what kind of program a file is; `Inherited Technique:` imports a library of Shikigami.
+  fix: auto-fixable — run `domain expansion: fix`
+```

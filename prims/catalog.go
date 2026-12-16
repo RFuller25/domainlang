@@ -1,6 +1,10 @@
 package prims
 
-import "domain/ast"
+import (
+	"strings"
+
+	"domain/ast"
+)
 
 // PrimDoc is human-facing documentation for one primitive: enough for an
 // editor to render a signature and a one-line summary on hover and in
@@ -29,7 +33,7 @@ var gridTransforms = map[string]bool{
 
 // keywordPages maps each themed keyword to the reference page documenting it.
 // Deriving the page from the keyword rather than storing it per entry is what
-// keeps the catalog's 86 literals unchanged: the page a primitive is on is
+// keeps the catalog's literals unchanged: the page a primitive is on is
 // already determined by the class it belongs to.
 var keywordPages = map[string]string{
 	"Cursed Energy":            "ref-sources.md",
@@ -56,6 +60,15 @@ func (d PrimDoc) DocPage() string {
 		return "ref-transforms-grid.md"
 	}
 	return keywordPages[d.Keyword]
+}
+
+// DocRef is where the primitive is documented, as page#anchor
+// ("ref-reductions.md#sum").
+func (d PrimDoc) DocRef() string { return d.DocPage() + "#" + d.DocAnchor }
+
+// DocRoute is DocRef as the docs site's route ("#/ref-reductions#sum").
+func (d PrimDoc) DocRoute() string {
+	return "#/" + strings.TrimSuffix(d.DocPage(), ".md") + "#" + d.DocAnchor
 }
 
 // Catalog documents every primitive in Core, keyed by ID. A test
@@ -257,8 +270,8 @@ var Catalog = map[string]PrimDoc{
 		"The cheapest set of edges splitting the graph in two; Mode picks the two Sides, the cut's Size or its Edges.", "minimum-cut"},
 	"Largest Clique": {"Largest Clique", "Domain Expansion", "Graph<K> → List<K>",
 		"The largest set of nodes all joined to one another, arcs read as undirected.", "largest-clique"},
-	"Longest Path": {"Longest Path", "Domain Expansion", "Graph<K> × Start: × Goal: → Int",
-		"The heaviest path from Start to Goal that repeats no node (-1 when unreachable); corridors are contracted first.", "longest-path"},
+	"Longest Path": {"Longest Path", "Domain Expansion", "Graph<K> × Start: × Goal: → Int | Grid<T> × (T → Bool) × Start: × Goal: → Int",
+		"The heaviest path from Start to Goal that repeats no node or cell (-1 when unreachable); on a Grid, Using: picks the open cells and Mode: Slopes follows arrows.", "longest-path"},
 	"Compress Coordinates": {"Compress Coordinates", "Domain Expansion", "List<Int> | List<(Int, Int)> | List<List<Int>> → same shape",
 		"Replaces each coordinate by its rank among that axis's distinct values; Mode: Gaps doubles the ranks.", "compress-coordinates"},
 	"Fast Forward": {"Fast Forward", "Domain Expansion", "S × (S → S) × Times: N → S",
@@ -268,9 +281,9 @@ var Catalog = map[string]PrimDoc{
 	"Sort Nested": {"Sort Nested", "Domain Expansion", "List<Text> → List<Text>",
 		"Nested lists written as text, sorted by the packet ordering.", "sort-nested"},
 	"Permutations": {"Permutations", "Domain Expansion", "List<T> → List<List<T>>",
-		"Every ordering of the list (bounded: more than 9 elements errors).", "permutations"},
+		"Every ordering of the list: n! of them, built in full, so slow past about 10 elements.", "permutations"},
 	"Subsets": {"Subsets", "Domain Expansion", "List<T> → List<List<T>>",
-		"The power set (bounded: more than 16 elements errors).", "subsets"},
+		"The power set: 2^n lists, empty first, each in input order.", "subsets"},
 	"Shortest Path": {"Shortest Path", "Domain Expansion", "Graph<K> × Start: × Goal: → List<K>",
 		"The cheapest path between two nodes as a list of nodes, empty when unreachable.", "shortest-path"},
 	"BFS": {"BFS", "Domain Expansion", "Grid<T> × (T → Bool) → Grid<Int> | Graph<K> × Start: → Map<K,Int>",

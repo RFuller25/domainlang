@@ -2,42 +2,91 @@
 
 One class of the [primitive reference](primitives.md).
 
+The `Cursed Technique` stages that work on a `Grid<T>` (a rectangular table of
+cells), a `Sparse<T>` (an unbounded plane of cells with a default value) or a
+`Map<K,V>`, and keep its shape. The list and text transforms are on
+[ref-transforms.md](ref-transforms.md).
+
+Grids are built with
+[`Convert To Grid`](ref-coercions.md#convert-to-grid--text--listlistt--listtext--sparset---gridt)
+or the prelude Shikigami `Digit Grid` (a text of digits to a `Grid<Int>`), and
+turned back into lists with
+[`Convert To Rows`](ref-coercions.md#convert-to-rows--gridt---listlistt). A
+`Grid<Text>` prints one row per line with the cells run together; a `Grid<Int>`
+puts one space between cells. Counting cells is a reduction,
+[`Count Cells`](ref-reductions.md#count-cells--gridt--sparset--t---bool---int);
+the grid searches (`BFS`, `Dijkstra`, `Flood Fill`, `Connected Components`,
+`Longest Path`) are on [ref-expansions.md](ref-expansions.md).
+
+Positions are `(row, col)`, counted from 0 at the top left. Where a cell lambda
+may take three parameters, `(grid, row, col)`, the body can look at other cells
+with `at(g, r, c)`, `inbounds(g, r, c)`, `neighbors4(g, r, c)` and the other
+[grid builtins](ref-builtins-records.md#grids).
+
 ### Map Cells — `Grid<T> × (T -> U) -> Grid<U>` (or Sparse)
 
-The lambda transforms every cell; dimensions are preserved. Two lambda
-forms, chosen by arity: 1 parameter binds the cell value; 3 parameters bind
-`(grid, row, col)` — the positional form — so the body can look around with
-`at`/`row`/`col`/`inbounds`:
-
-```domain
+```
 Cursed Technique: Map Cells
-    Using: (g, r, c) -> if r = c then "\\" else at(g, r, c)
+    Using: (cell) -> <expression>
+Cursed Technique: Map Cells
+    Using: (g, r, c) -> <expression>
 ```
 
-Over a `Sparse<T>` the 1-parameter form maps the set cells **and the
-default** (the whole infinite plane is transformed), producing `Sparse<U>`;
-the positional form is dense-only — densify first if the body needs
-coordinates.
+| | |
+|---|---|
+| Input | `Grid<T>` or `Sparse<T>` |
+| Output | `Grid<U>` or `Sparse<U>` |
+| Arguments | `Using:` (one parameter, or three) |
+
+Applies the lambda to every cell and returns a grid of the same size. The form
+is chosen by the lambda's arity: one parameter binds the cell's value; three
+bind `(grid, row, col)` — the positional form — so the body can look around. In
+the positional form the lambda always sees the original grid, not cells already
+replaced.
+
+Over a `Sparse<T>` only the one-parameter form is allowed. It maps the stored
+cells **and the default** (the whole infinite plane is transformed), giving a
+`Sparse<U>`. The positional form needs dense bounds, so it is a resolve error
+there (`… the positional (grid, row, col) form needs dense bounds — Convert To
+Grid first`).
+
+Cost: one call per cell.
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Channeled Energy: Convert To Grid
+Shikigami: Digit Grid
 Cursed Technique: Map Cells
-    Using: (c) -> upper(c)
+    Using: (d) -> d * d
 Reveal: stdout
 ```
 ```input
-ab
-cd
+123
+456
 ```
 ```output
-AB
-CD
+1 4 9
+16 25 36
 ```
 
-The 3-parameter form binds `(grid, row, col)` instead, so the body can read
-other cells while it rewrites this one:
+The positional form, counting each cell's in-bounds neighbours:
+
+```domain run
+Cursed Energy: stdin
+Channeled Energy: Convert To Grid
+Cursed Technique: Map Cells
+    Using: (g, r, c) -> if at(g, r, c) = "#" then "#" else totext(length(neighbors4(g, r, c)))
+Reveal: stdout
+```
+```input
+...
+.#.
+```
+```output
+232
+2#2
+```
+
+The positional form reading the cell itself, to rewrite the diagonal:
 
 ```domain run
 Cursed Energy: stdin
@@ -58,34 +107,48 @@ cX
 
 ### Find Cells — `Grid<T> | Sparse<T> × (T -> Bool) -> List<(Int, Int)>`
 
-```domain
+```
 Cursed Technique: Find Cells
-    Using: (c) -> c = "X"
+    Using: (cell) -> <Bool expression>
 ```
 
-The `(row, col)` positions of every cell satisfying the predicate, in
-row-major order. The positions are points — `(Int, Int)` tuples — ready for
-the point builtins (`prow`/`pcol`/`manhattan`/…, see
-[expressions.md](expressions.md)). Over a `Sparse<T>` only the *set* cells
-are visited (sorted row-major); the default never matches.
+| | |
+|---|---|
+| Input | `Grid<T>` or `Sparse<T>` |
+| Output | `List<(Int, Int)>` |
+| Arguments | `Using:` (a one-parameter predicate) |
+
+Phrase words `Find` and `Cells`. The `(row, col)` positions of every cell for
+which the predicate is true, in row-major order (left to right, then top to
+bottom). The positions are points — `(Int, Int)` tuples — ready for the point
+builtins (`prow`, `pcol`, `manhattan`, …; see
+[points and grid geometry](ref-builtins-records.md#points-and-grid-geometry)).
+Over a `Sparse<T>` only the *stored* cells are visited, in row-major order; the
+default never matches.
+
+Unlike `Map Cells` and `Count Cells`, the predicate takes one parameter only; a
+three-parameter lambda is refused (`Find Cells lambda must take 1 parameter(s),
+got 3`).
+
+Cost: one call per cell.
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
 Channeled Energy: Convert To Grid
 Cursed Technique: Find Cells
-    Using: (c) -> c = "#"
+    Using: (c) -> c = "S" or c = "E"
 Reveal: stdout
 ```
 ```input
+S..
 .#.
-..#
+..E
 ```
 ```output
-[[0, 1], [1, 2]]
+[[0, 0], [2, 2]]
 ```
 
-The positions come back as points, so the point builtins read them directly:
+The positions are points, so the point builtins read them directly:
 
 ```domain run
 Cursed Energy: stdin
@@ -107,23 +170,51 @@ Reveal: stdout
 
 ### Transpose — `Grid<T> -> Grid<T>` | `List<List<T>> -> List<List<T>>`
 
+```
+Cursed Technique: Transpose
+```
+
+| | |
+|---|---|
+| Input | `Grid<T>` or `List<List<T>>` |
+| Output | the same type |
+| Arguments | none |
+
+Swaps rows and columns: cell `(r, c)` moves to `(c, r)`. A `Grid<T>` transposes
+to a `Grid<T>`; a **list of rows** transposes to a list of columns, which is
+the shape `Extract Integers`, `Split Fields`, `Split Each` and a positional
+`Match Pattern` all produce — so a column-wise question needs no detour through
+`Convert To Grid` (which would also demand one element type across the whole
+thing).
+
+A **ragged** list of rows is a runtime error naming the row and both lengths,
+the same one `Convert To Grid` raises: transposing it would have to invent or
+drop cells. For ragged text use
+[`Ragged Columns`](ref-transforms.md#ragged-columns--listtext---listlisttext).
+Rows with no columns transpose to the empty list, so that round trip is the one
+place `Transpose` twice is not the identity: a matrix with no columns has no
+rows to remember.
+
+Cost: O(cells).
+
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Cursed Technique: Split Each by " "
+Shikigami: Lines
+Cursed Technique: Split Fields
+Channeled Energy: Convert Each List to Integers
 Cursed Technique: Transpose
 Reveal: stdout
 ```
 ```input
-a b c
-d e f
+3   4
+4   3
+2   5
 ```
 ```output
-[[a, d], [b, e], [c, f]]
+[[3, 4, 2], [4, 3, 5]]
 ```
 
-Over a `Grid<T>` it gives back a grid, so rows become columns without leaving
-the grid layer:
+Over a `Grid<T>` it gives back a grid:
 
 ```domain run
 Cursed Energy: stdin
@@ -141,58 +232,60 @@ ac
 bd
 ```
 
-
-Swaps rows and columns.
-
-Two input shapes. A `Grid<T>` transposes to a `Grid<T>`; a **list of rows**
-transposes to a list of columns, which is the shape `Extract Integers`,
-`Split Fields`, `Split Each` and a positional `Match Pattern` all produce.
-Without the second, a column-wise question had to detour through
-`Convert To Grid` — which additionally demands one element type across the
-whole thing, a constraint transposition does not need.
-
 ```domain ignore
-Cursed Technique: Extract Integers   # List<List<Int>>
-Cursed Technique: Transpose          # the columns, as rows
-Cursed Technique: Map Each
-    Using: (col) -> sum(col)
+Cursed Energy: stdin
+Shikigami: Lines
+Cursed Technique: Split Fields
+Cursed Technique: Transpose
+Reveal: stdout
 ```
-
-A **ragged** list of rows is a runtime error naming the row and both lengths,
-the same one `Convert To Grid` raises — transposing it would have to invent
-or drop cells. Rows with no columns transpose to the empty list, so that
-round trip is the one place `Transpose` twice is not the identity: a matrix
-with no columns has no rows to remember.
+```text
+domain: 4:1: grid is not rectangular: row 1 has 1 cells, expected 2 (in Transpose)
+```
 
 ### Subgrid — `Grid<T> -> Grid<T>`
 
-```domain
-Cursed Technique: Subgrid 1 1 2 2      # ROW COL HEIGHT WIDTH
+```
+Cursed Technique: Subgrid <row> <col> <height> <width>
+Cursed Technique: Subgrid
+    Row: <Int or lambda>
+    Col: <Int or lambda>
+    Height: <Int or lambda>
+    Width: <Int or lambda>
 ```
 
-A rectangular crop. A crop that does not fit is a **runtime error, not a
-clamp** — silently returning fewer rows than asked for would be a wrong answer
-that looks right.
+| | |
+|---|---|
+| Input | `Grid<T>` |
+| Output | `Grid<T>` |
+| Arguments | the top-left corner and the size: four phrase integers, or `Row:`, `Col:`, `Height:`, `Width:` |
+
+A rectangular crop. Each of the four numbers can be given in the phrase or by
+name, and a named one may be a lambda over the grid (a
+[measured argument](ref-transforms.md#measured-arguments)). Height and width
+must be at least 0. A crop that does not fit inside the grid is a **runtime
+error, not a clamp** — silently returning fewer rows than asked for would be a
+wrong answer that looks right.
+
+Cost: O(height × width).
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Channeled Energy: Convert To Grid
+Shikigami: Digit Grid
 Cursed Technique: Subgrid 1 1 2 2
 Reveal: stdout
 ```
 ```input
-abcd
-efgh
-ijkl
+1234
+5678
+9012
 ```
 ```output
-fg
-jk
+6 7
+0 1
 ```
 
-The crop is `ROW COL HEIGHT WIDTH`, so a 1×1 window is how a single cell is
-lifted out as a grid rather than as a value:
+A crop one row high lifts a strip out as a grid rather than as a list:
 
 ```domain run
 Cursed Energy: stdin
@@ -209,17 +302,43 @@ efgh
 abc
 ```
 
-### Pad Grid — `Grid<T> -> Grid<T>`
-
-```domain
-Cursed Technique: Pad Grid 1
-    Fill: "."
+```domain ignore
+Cursed Energy: stdin
+Shikigami: Digit Grid
+Cursed Technique: Subgrid
+    Row: 1
+    Col: 1
+    Height: 3
+    Width: 3
+Reveal: stdout
+```
+```text
+domain: 3:1: crop (1, 1) 3x3 does not fit a 3x3 grid (in Subgrid)
 ```
 
-Adds a border `n` cells wide (default 1). `Fill:` is an Int or Text literal and
-must match the grid's element type. This is the standard move before a flood
-fill: a one-cell border lets the fill reach every outside cell without
-special-casing the edges.
+### Pad Grid — `Grid<T> -> Grid<T>`
+
+```
+Cursed Technique: Pad Grid
+    Fill: <Int or Text, matching the cells>
+Cursed Technique: Pad Grid <thickness>
+    Fill: ...
+```
+
+| | |
+|---|---|
+| Input | `Grid<T>` |
+| Output | `Grid<T>` |
+| Arguments | thickness (phrase integer or `Thickness:`, default 1, at least 0); `Fill:` (required) |
+
+Any phrase with `Pad`. Adds a border of the given thickness on all four sides,
+filled with `Fill:`. The fill must have the cell type (`Text` for a text grid,
+`Int` for a digit grid), or be a lambda over the grid that returns one. The
+dimensions grow by twice the thickness each way; `Pad Grid 0` returns the grid
+unchanged. This is the standard move before a flood fill: a one-cell border lets
+the fill reach every outside cell without special-casing the edges.
+
+Cost: O(cells of the result).
 
 ```domain run
 Cursed Energy: stdin
@@ -240,8 +359,7 @@ cd
 ....
 ```
 
-A wider border costs nothing extra to write, and the dimensions grow by twice
-the width in each direction:
+A 1×2 grid padded by 2 is 5×6; 30 cells less the 2 original ones is 28:
 
 ```domain run
 Cursed Energy: stdin
@@ -260,43 +378,58 @@ ab
 28
 ```
 
-(A 1×2 grid padded by 2 is 5×6; 30 cells less the 2 original ones is 28.)
+```domain ignore
+Cursed Energy: stdin
+Shikigami: Digit Grid
+Cursed Technique: Pad Grid 2
+    Fill: "."
+Reveal: stdout
+```
+```text
+domain: pad_wrong_fill.domain: 3:1: Pad Grid: Fill: is Text but the grid holds Int
+```
 
 ### Rotate Grid — `Grid<T> -> Grid<T>`
 
-```domain
+```
 Cursed Technique: Rotate Grid
-    Mode: Right          # Right (default) | Left | Half
+    Mode: Right | Left | Half       # optional, Right by default
 ```
 
-A quarter or half turn in grid coordinates: `Right` sends `(r, c)` to
-`(c, rows-1-r)`, the clockwise turn you get by reading the first column
-bottom-to-top as the new first row. A quarter turn swaps the dimensions.
-`Rotate Right` equals `Transpose` + `Flip Grid Horizontal`, and four right
-turns are the identity — both pinned by tests.
+| | |
+|---|---|
+| Input | `Grid<T>` |
+| Output | `Grid<T>` |
+| Arguments | `Mode:` |
+
+Any phrase with `Rotate`. Turns the grid a quarter turn clockwise (`Right`, the
+default), anticlockwise (`Left`) or half a turn (`Half`). `Right` sends
+`(r, c)` to `(c, rows-1-r)`: the first column, read bottom to top, becomes the
+first row. A quarter turn swaps the number of rows and columns. `Rotate Right`
+equals `Transpose` then `Flip Grid Horizontal`, and four right turns are the
+identity. The mode is matched without regard to case; any other word is an error
+(`Rotate Grid: unknown Mode "bogus" (Right, Left, Half)`).
+
+Cost: O(cells).
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
 Channeled Energy: Convert To Grid
 Cursed Technique: Rotate Grid
-    Mode: Right
 Reveal: stdout
 ```
 ```input
-ab
-cd
+abc
+def
 ```
 ```output
-ca
-db
+da
+eb
+fc
 ```
-
-A quarter turn swaps the dimensions, which a non-square grid shows plainly:
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
 Channeled Energy: Convert To Grid
 Cursed Technique: Rotate Grid
     Mode: Left
@@ -314,17 +447,27 @@ ad
 
 ### Flip Grid — `Grid<T> -> Grid<T>`
 
-```domain
-Cursed Technique: Flip Grid
-    Mode: Horizontal     # Horizontal (default, mirrors left-right) | Vertical
 ```
+Cursed Technique: Flip Grid
+    Mode: Horizontal | Vertical     # optional, Horizontal by default
+```
+
+| | |
+|---|---|
+| Input | `Grid<T>` |
+| Output | `Grid<T>` |
+| Arguments | `Mode:` |
+
+Any phrase with `Flip`. `Horizontal` mirrors left to right (the columns
+reverse); `Vertical` mirrors top to bottom (the rows reverse). Neither changes
+the dimensions.
+
+Cost: O(cells).
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
 Channeled Energy: Convert To Grid
 Cursed Technique: Flip Grid
-    Mode: Horizontal
 Reveal: stdout
 ```
 ```input
@@ -336,12 +479,8 @@ cba
 fed
 ```
 
-`Vertical` mirrors top-to-bottom instead, and neither changes the dimensions
-the way a quarter turn does:
-
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
 Channeled Energy: Convert To Grid
 Cursed Technique: Flip Grid
     Mode: Vertical
@@ -358,33 +497,43 @@ abc
 
 ### Map Values — `Map<K,V> × (V -> W) -> Map<K,W>`
 
-```domain
+```
 Cursed Technique: Map Values
-    Using: (b) -> sum(b)
+    Using: (v) -> <expression>
 ```
 
-Transforms every value; keys and their order are unchanged. `Group By` then
-`Map Values` is the two-line spelling of a grouped aggregation.
+| | |
+|---|---|
+| Input | `Map<K, V>` |
+| Output | `Map<K, W>` |
+| Arguments | `Using:` (a one-parameter lambda over the value, or an indented body) |
+
+Applies the lambda to every value; the keys and their order are unchanged, so
+the value type may change freely. `Group By` then `Map Values` is the two-line
+spelling of a grouped aggregation. Its other half,
+[`Map Keys`](ref-transforms.md#map-keys--mapkv--k---j---mapjv), is on the list
+page.
+
+Cost: one call per entry.
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
+Shikigami: Lines
+Cursed Technique: Match Pattern "{word} {int}"
 Maximum Technique: Group By
-    Using: (w) -> charat(w, 0)
+    Using: (r) -> item(r, 0)
 Cursed Technique: Map Values
-    Using: (g) -> length(g)
+    Using: (rs) -> length(rs)
 Reveal: stdout
 ```
 ```input
-apple
-avocado
-banana
+ana 3
+bo 4
+ana 1
 ```
 ```output
-{a: 2, b: 1}
+{ana: 2, bo: 1}
 ```
-
-Keys and their order survive the mapping, so the value type may change freely:
 
 ```domain run
 Cursed Energy: stdin
@@ -406,12 +555,22 @@ xyz
 
 ### Filter Entries — `Map<K,V> × ((K, V) -> Bool) -> Map<K,V>`
 
-```domain
+```
 Cursed Technique: Filter Entries
-    Using: (k, n) -> n > 1
+    Using: (k, v) -> <Bool expression>
 ```
 
-The lambda takes **two** parameters, key then value.
+| | |
+|---|---|
+| Input | `Map<K, V>` |
+| Output | `Map<K, V>` |
+| Arguments | `Using:` (**two** parameters: key, then value; must return `Bool`) |
+
+Phrase words `Filter` and `Entries`. Keeps the entries for which the predicate
+is true, in their original order, and returns a map (`Filter` over a map
+returns a list of entries).
+
+Cost: one call per entry.
 
 ```domain run
 Cursed Energy: stdin
@@ -419,14 +578,14 @@ Cursed Technique: Split Text by ""
 Maximum Technique: Count By
     Using: (c) -> c
 Cursed Technique: Filter Entries
-    Using: (k, n) -> n > 1
+    Using: (k, n) -> n >= 2
 Reveal: stdout
 ```
 ```input
-abracadabra
+bababc
 ```
 ```output
-{a: 5, b: 2, r: 2}
+{b: 3, a: 2}
 ```
 
 Both halves of the entry are in scope, so a filter may ask about the key
@@ -447,5 +606,3 @@ abracadabra
 ```output
 {a: 5}
 ```
-
----

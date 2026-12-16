@@ -46,11 +46,11 @@ func Verify(r *Recipe, input string) VerifyResult {
 		switch {
 		case fp.Bytes != r.InputFingerprint.Bytes:
 			res.Reasons = append(res.Reasons, fmt.Sprintf(
-				"the input is %d bytes; the recipe was adapted to %d",
+				"the input is %d bytes; the recipe was adapted to %d bytes",
 				fp.Bytes, r.InputFingerprint.Bytes))
 		case fp.Lines != r.InputFingerprint.Lines:
 			res.Reasons = append(res.Reasons, fmt.Sprintf(
-				"the input has %d lines; the recipe was adapted to %d",
+				"the input has %d lines; the recipe was adapted to %d lines",
 				fp.Lines, r.InputFingerprint.Lines))
 		default:
 			res.Reasons = append(res.Reasons, "the input's contents differ from the one adapted to")

@@ -535,6 +535,9 @@ func (g *gen) compileCall(x *ast.CallExpr, env exprEnv) (string, *ir.Type) {
 		}
 		elem := must(listElem(0))
 		g.helper("dmFail", declFail, "fmt", "os")
+		if !numericType(elem) {
+			return g.extremeFn(name, elem) + "(" + args[0] + ")", elem
+		}
 		if name == "min" {
 			g.helper("dmMin", declMinInts)
 			return "dmMin(" + args[0] + ")", elem
@@ -1688,6 +1691,7 @@ func numericType(t *ir.Type) bool {
 // same runtime declaration and produces the same type, so the shared parts
 // would otherwise be repeated ten times.
 func (g *gen) compileViewCall(name string, args []string, types []*ir.Type) (string, *ir.Type) {
+	g.helper("dmFail", declFail, "fmt", "os") // dmViewAlign refuses an unknown alignment
 	g.helper("dmView", declView, "strings", "unicode/utf8")
 	view := ir.View()
 	switch name {

@@ -43,7 +43,7 @@ item stopped, so a second `^…` rule for the same line is never reached once th
 keyword rule has claimed the start of it.
 
 The exception both grammars carve out is a
-[foreign block](../docs/primitives.md#foreign-block--t---text-or-a-declared-in---out):
+[foreign block](../docs/ref-expansions.md#foreign-block--t---text-or-a-declared-in---out):
 `Domain Expansion: Python` (or `Go`/`rask`/`cRust`) and everything indented
 beneath it is another language's source, so neither grammar highlights it as
 Domain. The region ends where the indentation returns to the statement that

@@ -376,7 +376,7 @@ func writeMahoragaVerdict(w io.Writer, r *mahoraga.Recipe, opts mahoraga.Options
 		fmt.Fprintf(w, "  a quieter machine or `--runs %d` would settle them\n", 3*max(opts.BaselineRuns, mahoraga.DefaultBaselineRuns))
 	}
 	if r.TurnsSkipped > 0 {
-		fmt.Fprintf(w, "  %d turn(s) of the wheel are not built yet\n", r.TurnsSkipped)
+		fmt.Fprintf(w, "  %d turn(s) of the wheel were skipped (--tier %s)\n", r.TurnsSkipped, r.Tier)
 	}
 
 	fmt.Fprintf(w, "\n  binary  %s\n", opts.Out)

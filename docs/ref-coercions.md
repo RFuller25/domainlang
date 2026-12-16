@@ -4,81 +4,118 @@ One class of the [primitive reference](primitives.md).
 
 ## Channeled Energy — coercions
 
+The stages that change a value's shape or type without computing anything new:
+text to numbers, lists to sets and maps and back, lists to grids and back,
+edge lists to graphs and back. Each is found by two words of its phrase, so
+`Convert List to Integers`, `Convert Each List to Integers` and
+`Convert To Integers` are the same stage; the form that runs is chosen by the
+input type.
+
 ### Convert To Integers — `List<Text> -> List<Int>` | `List<List<Text>> -> List<List<Int>>`
 
-Two forms, chosen by input type:
+```
+Channeled Energy: Convert To Integers
+Channeled Energy: Convert Each List to Integers
+```
 
-- `List<Text> -> List<Int>` — `Convert List to Integers`
-- `List<List<Text>> -> List<List<Int>>` — `Convert Each List to Integers`
+| | |
+|---|---|
+| Input | `List<Text>`, or `List<List<Text>>` |
+| Output | `List<Int>`, or `List<List<Int>>` |
+| Arguments | none |
 
-Whitespace around each number is tolerated; a non-integer is a runtime error
-naming the offending item.
+Phrase words `Convert` and `Integers`. Parses every element as a base-10
+integer, after removing surrounding whitespace. The nested form converts every
+inner list; writing `Convert Each List to Integers` for it says which form you
+meant rather than leaving the shape to be read silently. Text that is not an
+integer — an empty string from a blank line included — is a runtime error that
+quotes the text and gives its index.
+
+Cost: O(total length).
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Channeled Energy: Convert To Integers
+Shikigami: Lines
+Channeled Energy: Convert List to Integers
 Maximum Technique: Sum
 Reveal: stdout
 ```
 ```input
- 10
-20
- 30
+ 12
+-4
+7 
 ```
 ```output
-60
+15
 ```
-
-The nested form is the one a grid of digits needs, and the keyword says which
-you meant rather than the shape being inferred silently:
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Cursed Technique: Split Each by " "
+Cursed Technique: Split Text by "\n\n"
+Cursed Technique: Split Each by "\n"
 Channeled Energy: Convert Each List to Integers
-Maximum Technique: Sum Each Group
 Reveal: stdout
 ```
 ```input
-1 2 3
-10 20
+1
+2
+
+3
 ```
 ```output
-[6, 30]
+[[1, 2], [3]]
+```
+
+```domain ignore
+Cursed Energy: stdin
+Shikigami: Lines
+Channeled Energy: Convert To Integers
+Reveal: stdout
+```
+```text
+domain: 3:1: item 1: "two" is not an integer (in Convert To Integers)
 ```
 
 ### Convert To Floats — `List<Text|Int> -> List<Float>` (or nested)
 
-Four forms, chosen by input type:
+```
+Channeled Energy: Convert To Floats
+Channeled Energy: Convert Each List to Floats
+```
 
-- `List<Text> -> List<Float>` and `List<Int> -> List<Float>` —
-  `Convert List to Floats`
-- `List<List<Text>> -> List<List<Float>>` and
-  `List<List<Int>> -> List<List<Float>>` — `Convert Each List to Floats`
+| | |
+|---|---|
+| Input | `List<Text>` or `List<Int>`, or the nested `List<List<…>>` forms |
+| Output | `List<Float>`, or `List<List<Float>>` |
+| Arguments | none |
 
-Text parses with tolerant whitespace (a non-number is a runtime error naming
-the item); Int widens exactly. `Sum`, `Max`, `Min`, `Product`, and `Sort`
-all accept `List<Float>` afterward. Floats are not keyable — `Unique`,
-`Group By`, Sets, and Map keys reject them.
+Phrase words `Convert` and `Floats`. Parses text as a floating-point number
+(surrounding whitespace allowed), or widens an `Int` exactly. Text that is not
+a number is a runtime error naming the item. `Sum`, `Max`, `Min`, `Product` and
+`Sort` accept a `List<Float>` afterwards. Floats are not keyable, so `Unique`,
+`Group By`, sets and map keys refuse them. The optimizer does not reorder float
+stages, because float addition is not associative.
+
+Cost: O(n).
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by ","
+Shikigami: Lines
 Channeled Energy: Convert To Floats
 Maximum Technique: Sum
 Reveal: stdout
 ```
 ```input
-1.5,2.25,0.25
+1.5
+2.25
+3
 ```
 ```output
-4
+6.75
 ```
 
-Widening from `Int` is exact, which is how an integer pipeline reaches the
-float builtins without a reparse:
+Widening from `Int` is how an integer pipeline reaches the float builtins
+without a reparse:
 
 ```domain run
 Cursed Energy: stdin
@@ -98,24 +135,35 @@ Reveal: stdout
 
 ### Convert To Grid — `Text | List<List<T>> | List<Text> | Sparse<T> -> Grid<T>`
 
-Four forms, chosen by input type:
+```
+Channeled Energy: Convert To Grid
+```
 
-- `Text -> Grid<Text>` — the raw input: split into lines exactly as
-  `Split Text by "\n"` would, then one cell per character.
-- `List<List<T>> -> Grid<T>` — each inner list is a row; rows must be equal
-  length (a ragged grid is a runtime error).
-- `List<Text> -> Grid<Text>` — each character (rune) becomes a cell.
-- `Sparse<T> -> Grid<T>` — **densify**: materialize the bounding box,
-  translated so `(minrow, mincol)` lands at `(0, 0)`, unset cells filled
-  with the default. The empty sparse grid becomes the 0×0 grid. This is how
-  a sparse plot becomes a printable picture. There is **no size limit**: two
+| | |
+|---|---|
+| Input | `Text`, `List<Text>`, `List<List<T>>`, or `Sparse<T>` |
+| Output | `Grid<Text>`, `Grid<Text>`, `Grid<T>`, `Grid<T>` |
+| Arguments | none |
+
+Phrase words `Convert` and `Grid`, without `Sparse`. Builds a rectangular grid:
+
+- `Text`: split into lines exactly as `Split Text by "\n"` would, then each line
+  into characters — the character grid almost every grid puzzle opens with.
+- `List<Text>`: each line is split into characters (runes).
+- `List<List<T>>`: each inner list is a row, which is how a digit grid keeps its
+  cells as `Int` rather than as text.
+- `Sparse<T>`: **densify** — the bounding box of the stored cells, moved so its
+  top-left corner is `(0, 0)`, with the cells inside it that were never set
+  taking the default. The empty sparse grid becomes the 0×0 grid. This is how a
+  sparse plot becomes a printable picture. There is no size limit: two
   far-apart cells imply a large box, and a very large one is slow and
-  memory-hungry rather than refused. Only a box beyond what any machine could
+  memory-hungry rather than refused; only a box beyond what any machine could
   allocate is an error.
 
-From `Text`, each line is a row and each character a cell — the char-grid
-form almost every grid puzzle opens with. (`Split Text by "\n"` first, then
-`Convert To Grid` on the `List<Text>`, builds the same grid.)
+Every row must have the same length (`grid is not rectangular: row 1 has 2
+cells, expected 3`). An empty input gives a 0×0 grid.
+
+Cost: O(cells).
 
 ```domain run
 Cursed Energy: stdin
@@ -125,20 +173,20 @@ Maximum Technique: Count Cells
 Reveal: stdout
 ```
 ```input
-.#.
-###
+#.#
+.##
 ```
 ```output
 4
 ```
 
-From `List<List<T>>` each inner list is a row, which is how a digit grid keeps
-its cells as `Int` rather than as text:
+From `List<List<Int>>` the cells stay numbers, and a `Grid<Int>` prints with a
+space between cells:
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Cursed Technique: Split Each by ""
+Shikigami: Lines
+Cursed Technique: Split Fields
 Channeled Energy: Convert Each List to Integers
 Channeled Energy: Convert To Grid
 Cursed Technique: Map Cells
@@ -146,61 +194,85 @@ Cursed Technique: Map Cells
 Reveal: stdout
 ```
 ```input
-12
-34
+1 2 3
+4 5 6
 ```
 ```output
-2 4
-6 8
+2 4 6
+8 10 12
+```
+
+```domain ignore
+Cursed Energy: stdin
+Channeled Energy: Convert To Grid
+Reveal: stdout
+```
+```text
+domain: 2:1: grid is not rectangular: row 1 has 2 cells, expected 3 (in Convert To Grid)
 ```
 
 ### Convert To Sparse Grid — `… -> Sparse<T>`
 
-```domain
+```
 Channeled Energy: Convert To Sparse Grid
-    Default: "."
-    Mark: "#"
+    Default: <Int or Text>
+    Mark: <Int or Text>        # only for a list of points
 ```
 
-Builds the unbounded default-valued plane (see
-[data-model.md](data-model.md) for the Sparse contract). `Default:` is an
-Int or Text literal and fixes the element type. Three sources, chosen by
+| | |
+|---|---|
+| Input | `Grid<T>`, `Map<(Int, Int), V>`, `List<(Int, Int)>`, or `List<List<Int>>` (two per row) |
+| Output | `Sparse<T>` |
+| Arguments | `Default:` (required); `Mark:` (required for a list of points) |
+
+Phrase words `Convert` and `Sparse`. A `Sparse<T>` is an unbounded plane in
+which only written cells are stored; every other cell reads as the default (see
+[data-model.md](data-model.md) for the contract). Three sources, chosen by the
 input type:
 
-- `Grid<T>` — cells *different from the default* become set cells
-  (`Default:` must match the grid's element type; no `Mark:`).
-- `Map<(Int, Int), V>` — every entry becomes a set cell (`Default:` must
-  match `V`; no `Mark:`). The natural continuation of `Count By` over
-  points.
-- `List<(Int, Int)>` or `List<List<Int>>` (two ints per row — the shape
-  `Match Pattern "{int},{int}" Mode: Each` produces) — every point is set
-  to the required `Mark:` literal (same type as `Default:`). Duplicate
-  points collapse. A row that is not exactly two integers is a runtime
-  error.
+- `Grid<T>`: every cell *different from the default* is stored. `Default:` must
+  match the cell type.
+- `Map<(Int, Int), V>`: every entry is stored, keyed by `(row, col)`.
+  `Default:` must match `V`. This is the natural continuation of `Count By`
+  over points.
+- `List<(Int, Int)>`, or `List<List<Int>>` with two integers per row (the shape
+  `Extract Integers` or a positional `Match Pattern "{int},{int}"` produces):
+  each point `(row, col)` is set to `Mark:`. Duplicate points collapse. A row
+  that is not exactly two integers is a runtime error.
 
-From a list of points, `Mark:` says what to write at each — the shape a
-coordinate-list puzzle parses straight into:
+`Default:` and `Mark:` are an `Int` or `Text` literal, or a lambda over the
+current value (a [measured argument](ref-transforms.md#measured-arguments));
+the default's type fixes the element type, and `Mark:` must have the same type.
+`Mark:` is only read for a list of points.
+
+A sparse grid prints as its stored cells, keyed by position. Only stored cells
+are kept, so the plane can grow past any original bounds; `Convert To Grid`
+turns it back into a picture.
+
+Cost: O(cells) for a grid, O(n) otherwise.
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
+Shikigami: Lines
 Cursed Technique: Extract Integers
 Channeled Energy: Convert To Sparse Grid
     Default: "."
     Mark: "#"
+Channeled Energy: Convert To Grid
 Reveal: stdout
 ```
 ```input
-0,1
-1,0
+10,10
+10,12
+11,11
 ```
 ```output
-{[0, 1]: #, [1, 0]: #}
+#.#
+.#.
 ```
 
-From a `Grid<T>` the cells differing from the default become the set cells,
-which is how a dense picture becomes a sparse one that can then grow past its
-original bounds:
+From a `Grid<T>`, the cells that differ from the default become the stored
+cells:
 
 ```domain run
 Cursed Energy: stdin
@@ -218,10 +290,23 @@ Reveal: stdout
 {[0, 1]: #, [1, 0]: #}
 ```
 
-Only set cells are stored, so `cells` counts them while the plane itself stays
-unbounded — see [data-model.md](data-model.md).
-
 ### Convert To Rows — `Grid<T> -> List<List<T>>`
+
+```
+Channeled Energy: Convert To Rows
+```
+
+| | |
+|---|---|
+| Input | `Grid<T>` |
+| Output | `List<List<T>>` |
+| Arguments | none |
+
+Phrase words `Convert` and `Rows`. The grid's rows as lists, top to bottom: the
+inverse of `Convert To Grid`, and the way back out of the grid layer, so
+anything the grid stages do not cover can be reached with the list stages.
+
+Cost: O(cells).
 
 ```domain run
 Cursed Energy: stdin
@@ -238,35 +323,63 @@ cd
 [[a, b], [c, d]]
 ```
 
-It is the way back out of the grid layer, so the list primitives become
-available again:
+Column sums of a digit grid:
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Channeled Energy: Convert To Grid
+Shikigami: Digit Grid
 Cursed Technique: Transpose
 Channeled Energy: Convert To Rows
 Cursed Technique: Map Each
-    Using: (r) -> textjoin(r, "")
+    Using: (r) -> sum(r)
 Reveal: stdout
 ```
 ```input
-ab
-cd
+123
+456
 ```
 ```output
-[ac, bd]
+[5, 7, 9]
 ```
-
-
-The inverse of `Convert To Grid`, which was otherwise a one-way door: anything
-the grid primitives do not cover can be reached by dropping back to lists.
 
 ### Convert To Graph — `List<(K,K)> | List<(K,K,Int)> | Map<K,List<K>> -> Graph<K>`
 
-The pipeline half of the `graph` builtin: a parse that has just produced an
-edge list becomes a graph without detouring through an `Apply`.
+```
+Channeled Energy: Convert To Graph
+    Mode: Directed | Undirected       # optional, Directed by default
+```
+
+| | |
+|---|---|
+| Input | `List<(K, K)>`, `List<(K, K, Int)>`, `List<List<K>>`, or `Map<K, List<K>>` |
+| Output | `Graph<K>` |
+| Arguments | `Mode:` |
+
+Phrase words `Convert` and `Graph`. The pipeline half of the `graph` builtin: a
+parse that has just produced an edge list becomes a graph without a detour
+through an `Apply`. Four input shapes, all of them shapes a parse lands on:
+
+| Input | Weights |
+|---|---|
+| `List<(K, K)>` | all 1 |
+| `List<(K, K, Int)>` | as given |
+| `List<List<K>>` — rows `[from, to]`, what a positional `Match Pattern` or `Split Each` produces | all 1 |
+| `Map<K, List<K>>` — an adjacency map | all 1 |
+
+The adjacency form is the only one that can name an **isolated** node: every key
+becomes a node even when its list is empty, while an edge list mentions a node
+only by connecting it. Nodes are kept in the order they are first seen, and
+must be keyable (`Int`, `Text`, or a tuple, record or list of them).
+
+`Mode: Undirected` inserts an arc in each direction for every edge. There is no
+separate undirected graph type: an undirected graph *is* one with the arcs both
+ways, which keeps one set of algorithms working over both. Any other mode is an
+error (`Convert To Graph: unknown Mode "X"; write Directed (the default) or
+Undirected`).
+
+A graph prints as each node with its `(target, weight)` arcs.
+
+Cost: O(edges).
 
 ```domain run
 Cursed Energy: stdin
@@ -286,67 +399,65 @@ b -> c
 {a: [(b, 1), (c, 1)], b: [(c, 1)], c: []}
 ```
 
-`Mode: Undirected` inserts both arcs. There is no second kind of value: an
-undirected graph *is* one with the arcs both ways, which is what keeps one set
-of algorithms working over both.
+Weighted and undirected:
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Cursed Technique: Match Pattern
-    Mode: Each
-    Using: "{word} -> {word}"
+Shikigami: Lines
+Cursed Technique: Match Pattern "{word} to {word} = {int}"
 Channeled Energy: Convert To Graph
     Mode: Undirected
+Domain Expansion: Shortest Path
+    Start: "London"
+    Goal: "Belfast"
 Reveal: stdout
 ```
 ```input
-a -> b
-b -> c
+London to Dublin = 464
+London to Belfast = 700
+Dublin to Belfast = 141
 ```
 ```output
-{a: [(b, 1)], b: [(a, 1), (c, 1)], c: [(b, 1)]}
+[London, Dublin, Belfast]
 ```
-
-
-Four input shapes, all of them shapes a parse actually lands on:
-
-| Input | Weights |
-|---|---|
-| `List<(K, K)>` | all 1 |
-| `List<(K, K, Int)>` | as given |
-| `List<List<K>>` — what a **positional** `Match Pattern` produces | all 1 |
-| `Map<K, List<K>>` — an adjacency map | all 1 |
-
-The adjacency form is the only one that can name an **isolated** node, since
-an edge list mentions a node only by connecting it. Nodes must be keyable
-(`Int`, `Text`, or a tuple/record of them).
 
 ### Convert To Edges — `Graph<K> -> List<(K, K, Int)>`
 
-The way back out, so anything the graph vocabulary does not cover is reachable
-by dropping to lists — the same role `Convert To Rows` plays for a `Grid`.
+```
+Channeled Energy: Convert To Edges
+```
+
+| | |
+|---|---|
+| Input | `Graph<K>` |
+| Output | `List<(K, K, Int)>` |
+| Arguments | none |
+
+Phrase words `Convert` and `Edges`. Every arc as `(from, to, weight)`, grouped
+by source node in node insertion order, and each node's arcs in theirs — the
+order the graph prints in. An undirected graph lists each edge twice, once in
+each direction. It is the way back out of the graph layer, as `Convert To Rows`
+is for a grid, and weights survive the round trip, so the pair is a way to
+*edit* a graph with the list stages and put it back.
+
+Cost: O(nodes + arcs).
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Cursed Technique: Match Pattern
-    Mode: Each
-    Using: "{word} -> {word}"
+Shikigami: Lines
+Cursed Technique: Split Each by "-"
 Channeled Energy: Convert To Graph
+    Mode: Undirected
 Channeled Energy: Convert To Edges
 Reveal: stdout
 ```
 ```input
-a -> b
-b -> c
+a-b
+b-c
 ```
 ```output
-[[a, b, 1], [b, c, 1]]
+[[a, b, 1], [b, a, 1], [b, c, 1], [c, b, 1]]
 ```
-
-Weights survive the round trip, which is what makes the pair a way to *edit* a
-graph with the list vocabulary and put it back:
 
 ```domain run
 Cursed Energy: stdin
@@ -362,39 +473,46 @@ Reveal: stdout
 [[a, b, 4], [b, c, 6]]
 ```
 
-
-Arcs come out in node insertion order, and each node's arcs in theirs — the
-same order the graph renders in.
-
-
 ### Convert To Adjacency — `Graph<K> -> Map<K, List<K>>`
 
-The other way back out: the adjacency `Map<K, List<K>>` that `Convert To Graph`
-reads *in*, which is the shape `Topological Sort` and the map vocabulary
-already speak.
+```
+Channeled Energy: Convert To Adjacency
+```
+
+| | |
+|---|---|
+| Input | `Graph<K>` |
+| Output | `Map<K, List<K>>` |
+| Arguments | none |
+
+Phrase words `Convert` and `Adjacency`. Each node mapped to its successors, in
+arc order — the adjacency map `Convert To Graph` reads *in*, and the shape
+`Topological Sort` and the map stages already speak. Every node is a key,
+including nodes with no outgoing arcs. **The weights go**: a `Map<K, List<K>>`
+has nowhere to put them (`Convert To Edges` is the way out that keeps them), so
+the round trip through this one is lossy on a weighted graph and exact on an
+unweighted one.
+
+Cost: O(nodes + arcs).
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Cursed Technique: Split Each by " "
+Shikigami: Lines
+Cursed Technique: Split Each by ")"
 Channeled Energy: Convert To Graph
 Channeled Energy: Convert To Adjacency
 Reveal: stdout
 ```
 ```input
-a b
-b c
-a c
+COM)B
+B)C
+B)D
 ```
 ```output
-{a: [b, c], b: [c], c: []}
+{COM: [B], B: [C, D], C: [], D: []}
 ```
 
-Every node is a key, isolated ones included — an adjacency listing with a node
-missing is a different graph. **The weights go**: a `Map<K, List<K>>` has
-nowhere to put them, and `Convert To Edges` is the way out that keeps them. So
-the round trip through this one is lossy on a weighted graph and exact on an
-unweighted one, where every arc weighs 1 anyway:
+The round trip on an unweighted graph:
 
 ```domain run
 Cursed Energy: stdin
@@ -415,25 +533,25 @@ a c
 [a, b, c]
 ```
 
-
 ### Convert To Entries — `Map<K,V> -> List<(K, V)>`
 
-```domain
+```
 Channeled Energy: Convert To Entries
 ```
 
-Drops a Map back into the list vocabulary, in insertion order (the order a Map
-already renders in), where `Sort By` and `Select Top K` already live. This is
-how the "which key occurred most?" idiom is written:
+| | |
+|---|---|
+| Input | `Map<K, V>` |
+| Output | `List<(K, V)>` |
+| Arguments | none |
 
-```domain
-Maximum Technique: Count By
-    Using: (s) -> charat(s, 0)
-Channeled Energy: Convert To Entries
-Domain Expansion: Sort By, Descending
-    Using: (e) -> item(e, 1)
-Cursed Technique: Take Item 0
-```
+Any phrase with `Entries` and without `Filter`. The map's entries as tuples, in
+the map's insertion order (the order it prints in): the reverse of
+`Convert To Map`. A `Map` has insertion order, not a sorted one; its entries are
+a list, where `Sort By` and `Select Top K` live. This is how "which key occurred
+most?" is written.
+
+Cost: O(n).
 
 ```domain run
 Cursed Energy: stdin
@@ -450,14 +568,11 @@ aabc
 [[a, 2], [b, 1], [c, 1]]
 ```
 
-Entries are what puts a `Map` back into the list layer, where it can be
-sorted — a `Map` has insertion order, not a sorted one:
-
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by ""
+Cursed Technique: Split Fields
 Maximum Technique: Count By
-    Using: (c) -> c
+    Using: (w) -> w
 Channeled Energy: Convert To Entries
 Domain Expansion: Sort By, Descending
     Using: (e) -> item(e, 1)
@@ -465,16 +580,50 @@ Cursed Technique: Take Item 0
 Reveal: stdout
 ```
 ```input
-abracadabra
+b a b c b a
 ```
 ```output
-[a, 5]
+[b, 3]
 ```
 
 ### Convert To Map — `List<(K, V)> -> Map<K,V>` (K keyable, or a List of keyables)
 
-The inverse. Duplicate keys: last write wins. A key may be a List of keyables,
-the same rule as `Convert To Set`:
+```
+Channeled Energy: Convert To Map
+```
+
+| | |
+|---|---|
+| Input | `List<(K, V)>`, `K` keyable |
+| Output | `Map<K, V>` |
+| Arguments | none |
+
+Phrase words `Convert` and `Map`, without `Each`. Builds a map from key/value
+tuples, in insertion order. When a key repeats, the later value replaces the
+earlier one (last write wins) and the key keeps the position where it was first
+inserted — which is what makes it usable on input that restates a setting. A
+key may be a list of keyables, the same rule as `Convert To Set`.
+
+Cost: O(n).
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Lines
+Cursed Technique: Match Pattern "{word} = {int}"
+Channeled Energy: Convert To Map
+Reveal: stdout
+```
+```input
+a = 1
+b = 2
+a = 3
+```
+```output
+{a: 3, b: 2}
+```
+
+A list as the key — anagrams share their sorted letters, and the last one
+written wins:
 
 ```domain run
 Cursed Energy: stdin
@@ -491,54 +640,51 @@ tea,eat,ate,tan
 {[a, e, t]: ate, [a, n, t]: tan}
 ```
 
-```domain run
-Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Cursed Technique: Split Each by "="
-Cursed Technique: Map Each
-    Using: (p) -> tuple(first(p), toint(last(p)))
-Channeled Energy: Convert To Map
-Reveal: stdout
-```
-```input
-a=1
-b=2
-```
-```output
-{a: 1, b: 2}
-```
-
-Last write wins on a duplicate key, which is what makes it usable on input
-that restates a setting:
-
-```domain run
-Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Cursed Technique: Split Each by "="
-Cursed Technique: Map Each
-    Using: (p) -> tuple(first(p), toint(last(p)))
-Channeled Energy: Convert To Map
-Reveal: stdout
-```
-```input
-a=1
-a=9
-```
-```output
-{a: 9}
-```
-
-
 ### Convert To Set — `List<T> -> Set<T>` (T keyable, or a List of keyables)
 
-```domain
+```
 Channeled Energy: Convert To Set
 ```
 
-Deduplicates a list into a Set, preserving first-seen order. An element may
-itself be a List (of Ints, Texts, or Lists/Tuples/Records of them): `[1, 23]`
-and `[12, 3]` are different elements, as are `["a,b"]` and `["a", "b"]`. Lists
-of Floats are not keyable.
+| | |
+|---|---|
+| Input | `List<T>`, `T` keyable |
+| Output | `Set<T>` |
+| Arguments | none |
+
+Phrase words `Convert` and `Set`. Builds a set: duplicates are dropped, and the
+set remembers the order in which elements were first seen, which is the order
+it prints and iterates in. An element may itself be a list (of `Int`, `Text`, or
+lists, tuples and records of them): `[1, 23]` and `[12, 3]` are different
+elements, as are `["a,b"]` and `["a", "b"]`. Lists of floats are not keyable.
+Use `size(s)` for the size in a lambda, or `Maximum Technique: Count` in the
+pipeline.
+
+**A set is accepted wherever a list-shaped stage takes a list** — `Map Each`,
+`Filter`, `Count Matching`, `Count By`, `Group By`, `Fold`, `Reduce`, `Scan`,
+`Unique`, `Enumerate`, `Pairs`, `Window`, `Chunk`, `Partition`, `Take Item`,
+`Sort By`, `Permutations`, `Subsets`, `Merge Ranges`, `Find Cycle` — and is read in
+insertion order. The **result is a list**: a transform may map two elements onto
+one value, and silently deduplicating would lose data the program asked for.
+Stages that check for a list by its type rather than its shape (`Join`, `Sum`,
+`Sort`) still require one.
+
+Cost: O(n).
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by ""
+Channeled Energy: Convert To Set
+Reveal: stdout
+```
+```input
+abracadabra
+```
+```output
+{a, b, r, c, d}
+```
+
+Lists as elements — `[a, b]` and `[b, a]` differ:
 
 ```domain run
 Cursed Energy: stdin
@@ -557,33 +703,7 @@ b,a
 {[a, b], [c], [b, a]}
 ```
 
-**A Set is accepted wherever a list-shaped primitive takes a List** — `Map
-Each`, `Filter`, `Count Matching`, `Count By`, `Group By`, `Fold`, `Reduce`,
-`Scan`, `Unique`, `Enumerate`, `Pairs`, `Window`, `Chunk`, `Partition`, `Take
-Item`, `Sort By`, `Permutations`, `Subsets`, `Merge Ranges`, `Find Cycle` — and
-is read in insertion order, the order it already renders and iterates in. The
-**result is a List**: a transform may map two distinct elements onto the same
-value, and silently deduplicating would lose data the program asked for.
-
-Primitives that check their input type directly rather than by shape (`Join`,
-`Sum`, `Sort`) still require a List. Sets also support `Count`, the Channel
-consumers (`Difference`), and the `contains`/`size`/`tolist` expression
-builtins.
-
-```domain run
-Cursed Energy: stdin
-Cursed Technique: Split Text by ","
-Channeled Energy: Convert To Set
-Reveal: stdout
-```
-```input
-a,b,a,c
-```
-```output
-{a, b, c}
-```
-
-Insertion order is preserved, and `Count` over the set is the distinct count:
+`Count` over the set is the distinct count:
 
 ```domain run
 Cursed Energy: stdin

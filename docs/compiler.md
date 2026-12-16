@@ -17,14 +17,26 @@ to know what their program becomes.
 
 ## How it works
 
-`domain build` takes the program **after optimization** — the same pipeline
-the interpreter runs — and hands it to the `codegen` package, which emits one
-fully typed Go `main.go` and runs `go build -trimpath -ldflags "-s -w"` on it
-(CGO disabled).
+`domain build FILE` runs the same front end as `domain run` — read, lex,
+parse, resolve, optimize (`loadPipeline` in `cmd/domain/main.go`) — so it
+compiles the program **after optimization**, the same pipeline the interpreter
+runs. Then:
 
-**The result is self-contained.** A program compiles to a static binary under
-2 MB, standard library only, needing nothing at runtime and nothing at build
-time but the Go toolchain.
+1. **It emits Go.** `codegen.EmitProgram` walks the optimized pipeline and
+   writes one fully typed, self-contained Go `main` package that uses only the
+   standard library (see
+   [What the generated code looks like](#what-the-generated-code-looks-like)).
+2. **It builds it.** `codegen.BuildBinaryWith` (`codegen/build.go`) finds
+   `go` on `PATH`, writes the source into a temporary directory
+   (`domain-build-*`) with a bare `go.mod` (`module domainprog`, `go 1.22`, no
+   dependencies), and runs `go build -trimpath -ldflags "-s -w"` with
+   `CGO_ENABLED=0`. The temporary directory is removed afterwards.
+3. **It writes the binary** to `-o PATH`, or to the source file's name without
+   `.domain`, in the current directory.
+
+**The result is self-contained.** A small program compiles to a static binary
+of about 2 MB, standard library only, needing nothing at runtime and nothing
+at build time but the Go toolchain.
 
 The [progress bar for long loops](cli.md#progress-bars-for-long-loops) does not
 change any of this. `domain build` compiles it into every binary with a loop
@@ -50,6 +62,269 @@ for byte, in both optimizer modes.
 Because algorithm selection already happened in the optimizer, a compiled
 program contains the quickselect and the hash-set scan, not the requested
 quicksort or pair loop — the thesis survives compilation intact.
+
+### What cannot be compiled
+
+A primitive or shape the backend has no lowering for stops the build with a
+positioned error (`UnsupportedError` in `codegen/codegen.go`):
+
+```text
+FILE:LINE:COL: the compiler backend cannot compile PRIMITIVE yet (REASON); run the program with 'domain run' instead
+```
+
+The reasons in the source include "no Go lowering for this primitive in the
+MVP", "a weighted Explore has no Cost: lambda", "Mode: Tally has no
+Value:/Combine: lambda", "Count vow over TYPE" and "All Values vow over TYPE".
+None of the programs the test suite compiles triggers one (see
+[Limits](#limits)).
+
+## Using `domain build`
+
+### `domain build` flags
+
+From `parseBuildArgs` in `cmd/domain/main.go`. A flag that takes a value takes
+it as the next argument (`-o adder`); the `--flag=value` form is not accepted
+for these.
+
+| Flag | Effect |
+|---|---|
+| `-o PATH`, `--output PATH` | Where to write the binary. Default: the source file name without `.domain`, in the current directory. Without a value: `-o requires a path`. |
+| `--run` | Run the binary right after building, with the current stdin, stdout and stderr. Without `-o` it is built to a temporary path and deleted afterwards. The command exits with the program's status. |
+| `--emit-go PATH` | Also write the generated Go source to PATH; `-` writes it to stdout. The binary is still built. |
+| `--release` | Compile Binding Vows out entirely: vow nodes, top-level or nested, emit no code. |
+| `--no-optimize` | Skip the optimizer; compile the naive pipeline. |
+| `--explain` | Print the optimizer's rewrites on stderr (`[explain] ...`), or `[explain] no optimizations applied.` |
+| `--quiet` | Hide the performance warnings ("opinions") the compiler prints on stderr. |
+| `--no-progress` | Leave the progress-bar code out of the binary. |
+| `--recipe PATH` | Rebuild with a mahoraga recipe's pass schedule, build flags and tuning. See [mahoraga.md](mahoraga.md#rebuilding-from-a-recipe-build---recipe). |
+
+Errors: no file gives `missing <file.domain>` and exit 2; a second file
+gives `unexpected extra argument "..."` and exit 2; any other unknown flag is
+a usage error with exit 2.
+
+### Building and running
+
+```sh
+$ cat sum.domain
+Cursed Energy: stdin
+Shikigami: Ints
+Maximum Technique: Sum
+Reveal: stdout
+$ domain build sum.domain
+
+$ echo $?
+0
+$ ./sum < sum.input
+6
+$ domain build sum.domain -o adder
+
+$ ./adder < sum.input
+6
+$ domain build --run sum.domain < sum.input
+6
+```
+
+`build` prints nothing when it succeeds. `--output=adder2` works as well as
+`-o adder2`, as every long flag that takes a value does. A missing value is
+rejected:
+
+```sh
+$ domain build sum.domain -o
+domain: -o requires a path
+$ echo $?
+2
+$ domain build
+domain: missing <file.domain>
+$ echo $?
+2
+$ domain build sum.domain extra.domain
+domain: unexpected extra argument "extra.domain"
+$ echo $?
+2
+```
+
+### Binding Vows in compiled binaries, and `--release`
+
+A compiled binary checks its vows like the interpreter does. The message is
+shorter: it has no source position and no "actual value" part, and it is
+printed by the generated `dmFail` helper as `domain: ...` with exit status 1.
+With `--release` the vow is not compiled at all, so the same input runs to the
+end.
+
+```sh
+$ cat vow.domain
+Cursed Energy: stdin
+Shikigami: Ints
+Binding Vow: All Values > 0
+Maximum Technique: Sum
+Simple Domain: Repeat 3
+    Cursed Technique: Apply
+        Using: (v) -> v * 2
+Reveal: stdout
+$ domain build vow.domain -o vow-debug
+
+$ ./vow-debug < good.input
+48
+$ ./vow-debug < bad.input
+domain: vow violated [All Values > 0]: element 1 (-2) violates value > 0
+$ echo $?
+1
+$ domain build vow.domain --release -o vow-rel
+
+$ ./vow-rel < bad.input
+16
+$ echo $?
+0
+```
+
+The difference is visible in the generated Go:
+
+```sh
+$ domain build vow.domain --emit-go - -o vow-debug | grep -c 'vow violated'
+1
+$ domain build vow.domain --release --emit-go - -o vow-rel | grep -c 'vow violated'
+0
+```
+
+With `--run`, a vow failure in the child is the command's exit status:
+
+```sh
+$ domain build --run vow.domain < bad.input
+domain: vow violated [All Values > 0]: element 1 (-2) violates value > 0
+$ echo $?
+1
+```
+
+For `domain run`, `--release` makes the interpreter skip vows instead; see
+[cli.md](cli.md#flags).
+
+### `--explain` and `--no-optimize`
+
+`--explain` prints the optimizer's rewrites at build time, on stderr. With
+`--no-optimize` the optimizer is skipped, so the explain line says that
+nothing was applied. Both binaries print the same output.
+
+```sh
+$ cat sortrev.domain
+Cursed Energy: stdin
+Shikigami: Ints
+Domain Expansion: Quicksort
+Reverse Cursed Technique: Reverse
+Reveal: stdout
+$ domain build sortrev.domain --explain -o sr
+[explain] Domain rewrote Quicksort (Ascending) + Reverse → Quicksort (Descending). Guaranteed hit.
+$ ./sr < sortrev.input
+[3, 2, 1]
+$ domain build sortrev.domain --no-optimize --explain -o sr0
+[explain] no optimizations applied.
+$ ./sr0 < sortrev.input
+[3, 2, 1]
+```
+
+### Performance warnings and `--quiet`
+
+`build` prints the same performance warnings as `run` (the "opinions" in
+[diagnostics.md](diagnostics.md#the-compilers-opinions)) on stderr, and still builds. `--quiet`
+hides them. They are printed only when the optimizer is on.
+
+```sh
+$ cat op_revfirst.domain
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Apply
+    Using: (xs) -> first(reverse(xs))
+Reveal: stdout
+$ domain build op_revfirst.domain -o revf
+warning[perf]: `first(reverse(xs))` copies the whole list, reversed, to read one end of it
+  --> op_revfirst.domain:4:20
+   4 |     Using: (xs) -> first(reverse(xs))
+     |                    ^^^^^^^^^^^^^^^^^^
+  help: write `last(xs)`
+  note: the compiler makes this swap itself when the list is a plain name, keeping the empty-list error as it was; spelled any other way it stays as written, because the two report different errors and it does not change what a program says when it fails
+
+1 performance note(s) — the program runs either way; --quiet hides them
+
+$ ./revf < op_revfirst.input
+2
+$ domain build op_revfirst.domain -o revf --quiet
+
+$ echo $?
+0
+```
+
+### `--emit-go`
+
+`--emit-go -` prints the generated Go on stdout (the binary is still built).
+`--emit-go FILE` writes it to a file. The first 20 lines for `sum.domain`:
+
+```sh
+$ domain build sum.domain --emit-go - -o sum | head -n 20
+// Code generated by "domain build". DO NOT EDIT.
+
+package main
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"runtime"
+	"runtime/pprof"
+	"strconv"
+	"strings"
+	"unsafe"
+)
+
+func dmFail(format string, args ...any) {
+	fmt.Fprintf(os.Stderr, "domain: "+format+"\n", args...)
+	os.Exit(1)
+}
+
+$ domain build sum.domain --emit-go sum.go -o s2
+
+$ wc -l sum.go
+203 sum.go
+```
+
+### The progress bar, `--no-progress` and `DOMAIN_PROGRESS`
+
+By default a compiled binary carries a progress bar for its long loops
+(`codegen/progressruntime.go`). It draws on stderr only when stderr is a
+terminal, `TERM` is not `dumb`, the program has run for half a second, and a
+loop has been running for a few frames. It never changes stdout. Setting
+`DOMAIN_PROGRESS` to `0`, `off`, `false` or `no` (any case) turns it off at
+run time; `--no-progress` leaves the code out of the binary. A build from a
+recipe never has it, because mahoraga measured the binary without one.
+
+The bar itself needs a terminal and was not captured here. The instrumentation
+can be seen in the emitted Go of a program with a loop:
+
+```sh
+$ domain build vow.domain --emit-go - -o vow-debug | grep -c 'dmProgress\|dmLoop'
+32
+$ domain build vow.domain --no-progress --emit-go - -o vow-debug | grep -c 'dmProgress\|dmLoop'
+0
+```
+
+### Errors
+
+A program with a static error fails before any Go is generated, with the same
+one-line error as `domain run`, exit 1. Without a Go toolchain on `PATH` the
+build fails with exit 1:
+
+```sh
+$ domain build broken.domain
+domain: broken.domain: 2:1: unknown Shikigami "Intz"
+$ echo $?
+1
+$ env PATH=/usr/bin:/bin "$(command -v domain)" build sum.domain -o nogo
+domain: the Go toolchain is required to build binaries: exec: "go": executable file not found in $PATH
+$ echo $?
+1
+```
+
+(The `env` line runs `domain` with a `PATH` that has no Go toolchain.) A failure inside `go build` itself is reported as
+`go build failed` with the toolchain's output.
+
 
 ## What the generated code looks like
 
@@ -315,8 +590,9 @@ The full AoC toolbox surface is compiled:
   `dmSparse[T]`.
 - **The solver expansions** — `Solve Linear System`, `Extrapolate`,
   `Polygon Area`, `Minimum Cut`, `Largest Clique`, `Longest Path`,
-  `Compress Coordinates` — and the `mapranges` builtin are not reimplemented
-  for the compiler. Their algorithms live once, in package `solve`, as plain
+  `Compress Coordinates`, `Sort Nested`, and `Connected Components`'
+  `Answer: Sizes`/`Groups` — and the builtins `mapranges`, `nestedflat` and
+  `nestedcmp` are not reimplemented for the compiler. Their algorithms live once, in package `solve`, as plain
   Go with every top-level name prefixed `dm`; the interpreter calls them, and
   the code generator embeds the same files (`solve.Decls`) into the generated
   program with their imports. The emitter only converts values in and out,

@@ -87,8 +87,10 @@ type Recipe struct {
 
 	Tier string `json:"tier"`
 
-	// TurnsSkipped counts turns that are not yet built, so a reader can tell
-	// "found nothing" from "did not look".
+	// TurnsSkipped counts turns that did not look — skipped for the --tier, or
+	// with no source to work on — so a reader can tell "found nothing" from
+	// "did not look". The JSON name is older than that meaning and is kept so
+	// existing recipes still load.
 	TurnsSkipped int `json:"turns_not_implemented"`
 
 	// Profile is the CPU profile the champion was built against, as a filename
@@ -347,6 +349,8 @@ func newRecipe(opts Options) *Recipe {
 		Expected:  opts.Expected,
 		AdaptedAt: time.Now().UTC(),
 		Tier:      opts.Tier.String(),
+		// An empty search is an empty list, not null, to whatever reads it.
+		Adaptations: []Adaptation{},
 	}
 	r.InputFingerprint = fingerprint(opts.Input)
 	r.dir = filepath.Dir(opts.Recipe)

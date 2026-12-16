@@ -271,6 +271,10 @@ func declinedAdvice(d optimizer.Declined) (msg, help string, notes []string) {
 		return "the loop's state is not one the backends can copy on entry",
 			"keep the collection in a constant tuple field of the state rather than inside a list",
 			nil
+	case optimizer.DeclinedUnreachableStage:
+		return "an earlier stage of the body does not take the loop's state and give it back, so the analysis stops before this one",
+			"move this update ahead of that stage, or have that stage take the state and return it",
+			nil
 	}
 	return "the optimizer declined it", "", nil
 }
@@ -513,7 +517,7 @@ func lintImports(prog *ast.Program, add func(Diagnostic)) {
 			add(Diagnostic{
 				Severity: Warning, Code: "style", Pos: imp.Pos,
 				Msg:  fmt.Sprintf("library %q is imported more than once", imp.Target),
-				Help: "delete the duplicate `Innate Domain` line",
+				Help: "delete the duplicate `Inherited Technique` line",
 			})
 		}
 		seen[imp.Target] = true
@@ -522,7 +526,12 @@ func lintImports(prog *ast.Program, add func(Diagnostic)) {
 		return
 	}
 
+	// The prelude's Shikigami come from no import, so summoning one says
+	// nothing about whether an import is used.
 	local := map[string]bool{}
+	for _, n := range prims.PreludeNames() {
+		local[n] = true
+	}
 	for _, def := range prog.Shikigamis {
 		local[def.Name] = true
 	}

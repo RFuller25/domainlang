@@ -484,6 +484,11 @@ type CallExpr struct {
 	// rather than the only thing keeping this correct.
 	InPlace bool
 
+	// Typed is the static type of the first argument, for the builtins whose
+	// result depends on it (text and tojson render a record in its type's
+	// field order). The type checker sets it; nil elsewhere.
+	Typed *ir.Type
+
 	// Braced marks a call the source wrote as a record literal — `{a: 1}`
 	// rather than `record("a", 1)`. The parser desugars the literal to this
 	// call, so the two are the same node and every layer below the formatter

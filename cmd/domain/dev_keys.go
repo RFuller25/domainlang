@@ -176,7 +176,7 @@ func devHelpBody() []string {
 	row("ctrl+[", "come back from one")
 	row("alt+d", "browse the primitive catalog")
 	row("alt+a", "apply the fix for this line — or go to the writes a perf hint is about")
-	row("alt+A", "apply every confident fix")
+	row("alt+shift+a", "apply every confident fix")
 	row("alt+f", "format the program")
 	row("alt+o", "tidy without saving: destructure, share work above the Parts, one spelling")
 	row("alt+v", "offer Binding Vows: for the parse, or against the failure after a run that died")
@@ -222,7 +222,7 @@ func devHelpBody() []string {
 
 	section("Structure")
 	row("alt+z", "fold or unfold the block here")
-	row("alt+Z", "unfold everything")
+	row("alt+shift+z", "unfold everything")
 	row("enter", "after a block opener, indents into its body")
 
 	section("Moving")

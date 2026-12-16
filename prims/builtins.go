@@ -464,20 +464,23 @@ var sortPrim = &Primitive{
 		return (hasWord(op, "Sort") || hasWord(op, "Quicksort")) && !hasWord(op, "Nested")
 	},
 	Build: func(op *ast.Operation, args ArgSet, in *ir.Type, pos token.Position) (*ir.Node, error) {
+		desc, err := sortDescending(op, args, "Sort", pos)
+		if err != nil {
+			return nil, err
+		}
 		if in != nil && in.Equal(ir.List(ir.Float())) {
-			return buildFloatSort(op, pos), nil
+			return buildFloatSort(desc, pos), nil
 		}
 		// Text (and any other ordered element) sorts by its natural order —
 		// alphabetical for Text, lexicographic for a tuple. Only Int keeps the
 		// specialized int path the optimizer's quickselect fusion targets.
 		if in != nil && in.Kind == ir.KList && ir.Ordered(in.Elem) && !in.Elem.Equal(ir.Int()) {
-			return buildOrderedSort(op, in, pos), nil
+			return buildOrderedSort(desc, in, pos), nil
 		}
 		want := ir.List(ir.Int())
 		if !in.Equal(want) {
 			return nil, typeErr(pos, "Sort", want, in)
 		}
-		desc := hasModifier(op, "Descending")
 		order := "Ascending"
 		if desc {
 			order = "Descending"

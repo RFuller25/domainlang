@@ -403,6 +403,9 @@ func callType(x *ast.CallExpr, env Env) (*ir.Type, error) {
 	name := id.Name
 
 	if _, known := builtinArity[name]; !known {
+		if x.Braced && name != "record" {
+			return nil, fmt.Errorf("%s: %s{…} makes an Incarnation of a Lineage, but no Lineage %q is declared (write `Lineage %q:` with its Traits)", x.Pos, name, name, name)
+		}
 		return nil, fmt.Errorf("%s: unknown function %q%s", x.Pos, name, unknownFunctionHint(name))
 	}
 	if err := CheckArity(name, len(x.Args)); err != nil {
@@ -447,6 +450,10 @@ func callType(x *ast.CallExpr, env Env) (*ir.Type, error) {
 		return nil
 	}
 
+	switch name {
+	case "text", "tojson":
+		x.Typed = args[0]
+	}
 	switch name {
 	case "text":
 		// Anything renderable becomes a panel: a number, a truth, a grid cell.
@@ -680,8 +687,14 @@ func callType(x *ast.CallExpr, env Env) (*ir.Type, error) {
 			}
 			return promote(args[0], args[1]), nil
 		}
-		if args[0] == nil || args[0].Kind != ir.KList || !numeric(args[0].Elem) {
-			return nil, fmt.Errorf("%s: %s needs List<Int> or List<Float>, got %s", x.Pos, name, args[0])
+		// min and max of a list reach as far as sort does (any ir.Ordered
+		// element: Text, tuples, an ordered Lineage); sum needs numbers.
+		if args[0] == nil || args[0].Kind != ir.KList ||
+			!(numeric(args[0].Elem) || name != "sum" && ir.Ordered(args[0].Elem)) {
+			if name == "sum" {
+				return nil, fmt.Errorf("%s: %s needs List<Int> or List<Float>, got %s", x.Pos, name, args[0])
+			}
+			return nil, fmt.Errorf("%s: %s needs a List of an ordered type (Int, Float, Text, a Tuple of them, or a Lineage with Order By), got %s", x.Pos, name, args[0])
 		}
 		return args[0].Elem, nil
 	case "contains":
@@ -1518,9 +1531,9 @@ func graphEdgeListNode(x *ast.CallExpr, t *ir.Type) (*ir.Type, error) {
 		}
 		return e.Elems[0], nil
 	case ir.KList:
-		// The ragged form: the length is only known at run time, so the weight
-		// cannot be typed here. An unweighted edge list is what this shape is
-		// for, and every arc gets weight 1.
+		// The ragged form: the length is only known at run time. A row of two
+		// is an arc of weight 1; a row of three carries its weight third, which
+		// only an Int row can (any other fails at run time).
 		if err := needListKeyable(x, "graph", e.Elem); err != nil {
 			return nil, err
 		}

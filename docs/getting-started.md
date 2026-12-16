@@ -49,6 +49,7 @@ Reveal: stdout
 Run it with `--explain` and Domain tells you it did not sort:
 
 ```
+$ domain run prog.domain --explain < input.txt
 [explain] Domain rewrote Quicksort (Descending) + Top 3 → Cursed Quickselect. Guaranteed hit.
 ```
 
@@ -82,6 +83,7 @@ The subcommand picks the mode, and a bare file interprets:
 
 ```sh
 domain prog.domain < input.txt    # a bare file → interpret it
+domain run prog.domain --explain < input.txt  # interpret, with flags
 domain build prog.domain -o prog  # compile to ./prog
 domain check prog.domain          # typecheck only, run nothing
 domain repl                       # build a pipeline line by line
@@ -146,9 +148,10 @@ and the tooling relies on them:
 | `Lineage "Name":` / `Incarnate: Name` | declare a named record type, with its own methods and class variables / make the current value one |
 | `Reveal:` | print the current value |
 
-They are also **optional** (all but the first two, which are always written
-out). Most operations only make sense in one role, so the compiler works it
-out. This is the same program:
+They are also **optional** on most lines — only `Innate Domain:`,
+`Inherited Technique:` and `Incarnate:` are always written out. Most
+operations only make sense in one role, so the compiler works it out. This is
+the same program:
 
 ```domain run
 stdin
@@ -232,8 +235,9 @@ Four things worth noticing:
 - `Shikigami: Ints` calls the **prelude**, a small standard library written in
   Domain itself. `Ints` is "split into lines, convert to integers". Also
   there: `Lines`, `Blocks`, `Digit Grid`, `Top K Sum`.
-- **`=` is equality, always.** Domain has no assignment operator, so there is
-  nothing for `==` to disambiguate from.
+- **`=` is equality, always.** `==` is an error that says so. Giving an
+  existing name a new value is spelled `:=` (§6), so the two never look
+  alike.
 - `if … then … else …` is an expression with lazy arms, so
   `if length(xs) = 0 then -1 else first(xs)` is safe. `and` and `or`
   short-circuit.

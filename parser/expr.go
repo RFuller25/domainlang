@@ -292,6 +292,17 @@ func (p *parser) parsePrimary() (ast.Expr, error) {
 	case token.LBRACE:
 		return p.parseRecordLit()
 	default:
+		if k := t.Kind; (k == token.DEDENT || k == token.NEWLINE || k == token.EOF) && p.pos > 0 {
+			// The line ended mid-expression: point at where it stopped, not at
+			// the next line, and say what is missing.
+			last := p.toks[p.pos-1]
+			for i := p.pos - 1; i > 0 && (last.Kind == token.NEWLINE || last.Kind == token.DEDENT || last.Kind == token.INDENT); i-- {
+				last = p.toks[i-1]
+			}
+			e := p.errRanOutf("the expression ends after %q; a value should follow", last.Literal)
+			e.(*Error).Pos = last.Pos
+			return nil, e
+		}
 		return nil, p.errRanOutf("unexpected %s in expression", t)
 	}
 }

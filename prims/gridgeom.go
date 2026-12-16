@@ -25,7 +25,7 @@ var rotateGrid = &Primitive{
 		if in == nil || in.Kind != ir.KGrid {
 			return nil, &ResolveError{Pos: pos, Msg: fmt.Sprintf("Rotate Grid expects a Grid, got %s", in)}
 		}
-		mode, _ := args.Ident("Mode")
+		mode, _ := args.Mode("Right", "Left", "Half")
 		if mode == "" {
 			mode = "Right"
 		}
@@ -98,7 +98,7 @@ var flipGrid = &Primitive{
 		if in == nil || in.Kind != ir.KGrid {
 			return nil, &ResolveError{Pos: pos, Msg: fmt.Sprintf("Flip Grid expects a Grid, got %s", in)}
 		}
-		mode, _ := args.Ident("Mode")
+		mode, _ := args.Mode("Horizontal", "Vertical")
 		if mode == "" {
 			mode = "Horizontal"
 		}

@@ -363,6 +363,17 @@ func reduceIntPrim(id string, match func(*ast.Operation) bool, step func(acc, x 
 			if in != nil && in.Equal(ir.List(ir.Float())) {
 				return buildFloatReduce(id, pos), nil
 			}
+			// Max and Min reach as far as Sort does: Text, tuples and ordered
+			// Lineages pick their extreme as Max By / Min By with the element
+			// as its own key, the first of equals winning.
+			if in != nil && in.Kind == ir.KList && ir.Ordered(in.Elem) && !in.Elem.Equal(ir.Int()) && id != "Product" {
+				self := &ast.Lambda{Params: []string{"x"}, Body: &ast.Ident{Name: "x", Pos: pos}, Pos: pos}
+				prim, better := "Max By", func(c int) bool { return c > 0 }
+				if id == "Min" {
+					prim, better = "Min By", func(c int) bool { return c < 0 }
+				}
+				return extremumNode(prim, id, better, in, in.Elem, self, in.Elem, pos), nil
+			}
 			want := ir.List(ir.Int())
 			if !in.Equal(want) {
 				return nil, typeErr(pos, id, want, in)

@@ -50,17 +50,28 @@ func (g *gen) graphBuildFn(gt, edgeT *ir.Type) string {
 	key := "graphbuild:" + canonicalKey(edgeT)
 	return g.listFn(key, "GraphOf", func(name string) (string, error) {
 		if edgeT.Elem.Kind == ir.KList {
+			// The third part is the weight, as in the interpreter: an Int list
+			// carries it, any other node type cannot.
 			g.helper("dmFail", declFail, "fmt", "os")
+			third := `dmFail("graph: edge %d weight is not an Int", i)`
+			if edgeT.Elem.Elem.Kind == ir.KInt {
+				third = "w = e[2]"
+			}
 			return fmt.Sprintf(`func %s(es %s) %s {
 	out := %s
 	for i, e := range es {
-		if len(e) != 2 && len(e) != 3 {
+		w := int64(1)
+		switch len(e) {
+		case 2:
+		case 3:
+			%s
+		default:
 			dmFail("graph: edge %%d has %%d parts, want 2 (from, to) or 3 (from, to, weight)", i, len(e))
 		}
-		out.addEdge(e[0], e[1], 1)
+		out.addEdge(e[0], e[1], w)
 	}
 	return out
-}`, name, edgeGo, graphGo, newG), nil
+}`, name, edgeGo, graphGo, newG, third), nil
 		}
 		// A tuple edge: its arity is static, so the weight is decided here.
 		w := "1"

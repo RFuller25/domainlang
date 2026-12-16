@@ -1035,7 +1035,11 @@ const declLcm = `func dmLcm(a, b int64) int64 {
 	if a == 0 || b == 0 {
 		return 0
 	}
-	return dmAbs(a / dmGcd(a, b) * b)
+	q, r := dmAbs(a/dmGcd(a, b)), dmAbs(b)
+	if q < 0 || r < 0 || q > math.MaxInt64/r {
+		dmFail("lcm: lcm(%d, %d) overflows Int", a, b)
+	}
+	return q * r
 }`
 
 const declModPow = `func dmModPow(base, exp, m int64) int64 {
@@ -2334,23 +2338,24 @@ const declFromDigits = `func dmFromDigits(ds []int64) int64 {
 	return n
 }`
 
-// dmMulMod computes a*b mod m through the 128-bit product: Miller-Rabin on
+// dmMulModU computes a*b mod m through the 128-bit product (unsigned, so it
+// can sit beside modpow's int64 dmMulMod in one program): Miller-Rabin on
 // int64-sized inputs is impossible without it, since the naive product
 // overflows for any modulus past 2^32.
-const declModArith = `func dmMulMod(a, b, m uint64) uint64 {
+const declModArith = `func dmMulModU(a, b, m uint64) uint64 {
 	hi, lo := bits.Mul64(a, b)
 	_, r := bits.Div64(hi%m, lo, m)
 	return r
 }
 
-func dmPowMod(b, e, m uint64) uint64 {
+func dmPowModU(b, e, m uint64) uint64 {
 	r := uint64(1) % m
 	b %= m
 	for e > 0 {
 		if e&1 == 1 {
-			r = dmMulMod(r, b, m)
+			r = dmMulModU(r, b, m)
 		}
-		b = dmMulMod(b, b, m)
+		b = dmMulModU(b, b, m)
 		e >>= 1
 	}
 	return r
@@ -2378,13 +2383,13 @@ func dmIsPrime(n int64) bool {
 	s := bits.TrailingZeros64(d)
 	d >>= uint(s)
 	for _, a := range dmMRBases {
-		x := dmPowMod(a, d, u)
+		x := dmPowModU(a, d, u)
 		if x == 1 || x == u-1 {
 			continue
 		}
 		composite := true
 		for range s - 1 {
-			x = dmMulMod(x, x, u)
+			x = dmMulModU(x, x, u)
 			if x == u-1 {
 				composite = false
 				break
@@ -2464,7 +2469,7 @@ func dmCRT(rs, ms []int64) int64 {
 		}
 		lcm := dmMulChecked(m, m2/g)
 		unit := m2 / g
-		step := int64(dmMulMod(uint64(((diff/g)%unit+unit)%unit), uint64(((p%unit)+unit)%unit), uint64(unit)))
+		step := int64(dmMulModU(uint64(((diff/g)%unit+unit)%unit), uint64(((p%unit)+unit)%unit), uint64(unit)))
 		r = r + dmMulChecked(step, m)
 		r = ((r % lcm) + lcm) % lcm
 		m = lcm

@@ -19,18 +19,79 @@ each. It is reference material; you do not need it to use the language.
 
 ## How it runs
 
-The optimizer works on the type-checked program, after Shikigami calls have
-been replaced by their bodies — so rewrites apply straight through
+The optimizer works on the type-checked program (the IR), after Shikigami
+calls have been replaced by their bodies — so rewrites apply straight through
 user-defined operations. Calling the prelude's `Top K Sum` is rewritten into a
-quickselect just as the two statements inside it would be.
+quickselect just as the two statements inside it would be. Your source file is
+never changed; only `domain expansion: optimize` edits source, with a separate
+and much smaller set of rewrites (see
+[diagnostics.md](diagnostics.md#domain-expansion-optimize)).
 
 Both the interpreter and the compiler run the program **after** optimization,
-so a rewrite speeds up both.
+so a rewrite speeds up both. The optimizer is on by default for `domain run`,
+`domain build`, `domain expansion: explain`, `domain expansion: visualize`, and
+the "optimized" cells of `domain expansion: oracle` and `domain expansion:
+bench`. `--no-optimize` turns it off for `run`, `build` and `visualize`.
 
-Passes run in rounds until a full round applies nothing, so rewrites
-**cascade**: `Quicksort + Reverse` first flips into one descending
-`Quicksort`, which can then fuse with a following `Select Top K` into a
-quickselect. `--explain` prints every step of the chain.
+It runs in three steps (`optimizer/optimizer.go`, `OptimizeWith`):
+
+1. **The cascade.** 46 pass functions run in a fixed order — the order of
+   [The passes in the order they run](#the-passes-in-the-order-they-run)
+   below. When a round changes anything, the whole list runs again, up to 16
+   rounds (`maxRounds`), so rewrites **cascade**: `Quicksort + Reverse` first
+   flips into one descending `Quicksort`, which can then fuse with a following
+   `Select Top K` into a quickselect. `--explain` prints every step of the
+   chain.
+2. **`hoistInvariants`** runs once, after the cascade has settled.
+3. **`markLinearAccumulators`** runs once, last.
+
+`domain expansion: mahoraga` can choose a different pass list, order and
+round cap for one program (`optimizer.Schedule`: `Passes`, `MaxRounds`, and
+switches that skip the last two steps). Every other command uses the default.
+
+## Seeing what it did
+
+- `domain run FILE --explain` and `domain build FILE --explain` print one line
+  to **stderr** for each rewrite, in the form `[explain] <message>`. When
+  nothing applied, the line is `[explain] no optimizations applied.` Every
+  rewrite message ends with the words "Guaranteed hit."
+- `domain expansion: explain FILE` lists the same messages under the program
+  and marks each stage the optimizer changed (see
+  [cli.md](cli.md#domain-expansion-explain)).
+- `domain expansion: optimize FILE` lists them as "IR optimizations applied on
+  every run/build" (see
+  [diagnostics.md](diagnostics.md#domain-expansion-optimize)).
+- `domain expansion: bench` names the pass functions that fired ("1 optimizer
+  pass(es) fired: fuseSortReverse").
+
+## When a pass declines
+
+Each pass checks its own conditions, but a few come up again and again:
+
+- **Int only.** The sort rewrites, and the pair, triple, top-K, window-reduce
+  and linear-map rewrites, fire only on `List<Int>`. Most of the others refuse
+  any type with a Float in it.
+- **Total lambdas.** A rewrite that skips evaluations (stops early, drops
+  elements, runs a lambda fewer times) fires only when the lambda cannot fail;
+  otherwise an error the naive pipeline would have reported could disappear.
+  Division, `first`, `max`, `item` with an unknown index and similar partial
+  builtins make a lambda non-total.
+- **Pure lambdas.** A lambda that writes with `:=`, draws from the random
+  stream, or reads a global that something writes after it is declared, is
+  left exactly as written by every pass. `domain expansion: lint` reports each
+  such stage as a `perf` hint (see
+  [Lambdas that update a binding](#lambdas-that-update-a-binding) and the two
+  sections after it).
+- **Floats.** `simplifyLambdaBodies` skips any stage whose input or output type
+  contains a Float, and `elideReorderBeforeReduce` keeps a sort in front of a
+  Float sum, because reordering or regrouping Float operations can change the
+  result.
+- **Single-stage `Consider` wrappers** are looked through: a pair rule still
+  matches when the first stage of the pair carries a `Consider` binding (see
+  [Local bindings and node lists](#local-bindings-and-node-lists)).
+
+There are runnable examples of refusals at the
+[end of the page](#refusal-examples).
 
 ## The pass catalog
 
@@ -96,8 +157,11 @@ Reorderings whose effect is provably invisible are cancelled or hoisted.
 | 17 | `Unique` + `Max`/`Min` | drop `Unique` (duplicates cannot move an extremum) |
 | 18 | `Sort` + `Unique` | swap to `Unique` + `Sort` (dedupe first, sort d ≤ n elements) |
 
-Pass 15 deliberately excludes `Count Matching`: its *result* is
-order-insensitive but its per-element error positions are not.
+Passes 12, 14 and 18 fire only on `List<Int>`, where equal elements cannot
+be told apart. Pass 15 does not fire when the list or the result holds a
+Float (Float addition is not associative), and it deliberately excludes
+`Count Matching`: its *result* is order-insensitive but its per-element error
+positions are not.
 
 ### Map/Filter dead code and fusion
 
@@ -347,13 +411,20 @@ The difference is large when it applies. `bench/mahoraga/i05_jumps.domain` — a
 jump-offset walk over a list, written the second way — runs about fifty times
 faster with the write made in place than with a copy per lap.
 
-Three builtins that *look* like they belong are also excluded, each for its
-own reason:
+Some builtins that *look* like they belong are excluded, each for its own
+reason:
 
-- **`del`** — removing a key shifts the key order, which a list taken from the
-  accumulator earlier *would* see, unlike an append.
+- **`del`** and **`deledge`** — removing a key shifts the key order, which a
+  list taken from the accumulator earlier *would* see, unlike an append;
+  removing an arc shifts the arc indices behind it the same way.
 - **`with` (Record)** — excluded on cost, not safety. A record copy is
   O(fields), which is small.
+- **`union`, `intersect`, `difference`** — they read two collections and build
+  a third, so there is no single receiver being copied.
+
+The Graph builders `addnode` and `addedge` are in: each appends to the node
+order or to one node's arc list, which nothing taken from the graph earlier
+can see, because `nodes` and `edges` both copy.
 
 **`set` (List) is in, behind a guard rather than an argument.** A `List` is a
 Go slice at run time, and `take`, `drop` and `slice` hand out a subslice of the
@@ -376,6 +447,1814 @@ so the next-pointer fold this exists for passes untouched.
 For scale: 20,000 writes into a 100,000-element list take about 30 s with a
 copy per write and about 20 ms in place. The implementation is in
 `optimizer/linear.go`.
+
+## The passes in the order they run
+
+The catalog numbers rewrites as a reader meets them. The code groups them
+into functions: 46 in the cascade, in the order below, then `hoistInvariants`
+and `markLinearAccumulators`. These are the names `--explain` does not print
+but `domain expansion: bench` and `domain expansion: mahoraga` do. Each
+section gives the catalog row, the conditions in brief, and a program that
+runs (every one is run by the test suite, optimized and not).
+
+### `simplifyLambdaBodies`
+
+Catalog rows 32–35.
+
+**Pattern.** Any `Using:` lambda (including those in Channel bodies, loop
+bodies and `While` predicates).
+
+**Rewrite.** Expression-level simplification. The explain line names the
+family of rule that fired, in parentheses:
+
+| Family | What it does |
+|---|---|
+| algebraic identity | `x * 1`, `x + 0` and similar become `x` |
+| boolean round trip | an `if … then true else false` (and similar) becomes the condition itself |
+| boolean short-circuit | `true and p`, `false or p` and similar collapse |
+| cheaper equivalent builtin | a builtin call is replaced by a cheaper one with the same result |
+| common subexpression | a repeated subexpression is computed once |
+| constant folding | an expression of literals is computed at compile time |
+| shared conditional arms | a value common to both arms of an `if` is lifted out |
+
+**Refusal.** A stage whose input or output type contains a Float is left
+alone, because regrouping Float arithmetic can change the result. A rewrite
+that would change which error is reported is not made.
+
+Algebraic identity (the identity map it leaves behind is then removed by `elideIdentityMap`):
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Map Each
+    Using: (x) -> x * 1 + 0
+Reveal: stdout
+```
+```input
+3
+1
+2
+```
+```output
+[3, 1, 2]
+```
+
+Boolean round trip:
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Filter
+    Using: (x) -> (if x > 1 then 0 else 1) = 0
+Reveal: stdout
+```
+```input
+3
+1
+2
+```
+```output
+[3, 2]
+```
+
+Cheaper equivalent builtin:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Extract Integers
+Cursed Technique: Apply
+    Using: (xs) -> length(sort(xs)) + length(reverse(xs))
+Reveal: stdout
+```
+```input
+3
+1
+2
+```
+```output
+6
+```
+
+Common subexpression:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Extract Integers
+Cursed Technique: Apply
+    Using: (xs) -> length(unique(xs)) + length(unique(xs)) * 2
+Reveal: stdout
+```
+```input
+3
+1
+3
+2
+```
+```output
+9
+```
+
+Shared conditional arms:
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Map Each
+    Using: (x) -> if x > 1 then tuple(x, x + 1) else tuple(x, 0)
+Reveal: stdout
+```
+```input
+3
+1
+2
+```
+```output
+[[3, 4], [1, 0], [2, 3]]
+```
+
+Boolean short-circuit and constant folding together:
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Filter
+    Using: (x) -> (1 = 1) and (x > 1)
+Reveal: stdout
+```
+```input
+1
+2
+3
+```
+```output
+[2, 3]
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain simplified the Using: lambda of Filter (boolean short-circuit, constant folding). Guaranteed hit.
+```
+
+### `normalizeListBuiltins`
+
+Catalog row 48.
+
+**Pattern.** `Apply` whose lambda is exactly one whole-list builtin applied
+to its parameter: `sort(x)` on `List<Int>`, `reverse(x)`, `unique(x)` (keyable
+element type), `sum(x)` on `List<Int>`, `length(x)`.
+
+**Rewrite.** The matching primitive (`Sort`, `Reverse`, `Unique`, `Sum`,
+`Count`), so the passes that know those primitives can see it.
+
+**Refusal.** Any other lambda shape; a builtin whose behaviour does not match
+its primitive exactly for the element type.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Extract Integers
+Cursed Technique: Apply
+    Using: (x) -> sort(x)
+Reveal: stdout
+```
+```input
+3 1 2
+```
+```output
+[1, 2, 3]
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Apply (sort) → Sort (a whole-list builtin, spelled as the primitive so the passes that know it can see it). Guaranteed hit.
+```
+
+### `hoistFilterBeforeSort`
+
+Catalog row 38.
+
+**Pattern.** `Sort` followed by `Filter`, on `List<Int>`.
+
+**Rewrite.** `Filter` then `Sort`: only the survivors are sorted.
+
+**Refusal.** Not `List<Int>`; the filter predicate is not total.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Domain Expansion: Quicksort
+Cursed Technique: Filter
+    Using: (x) -> x > 1
+Reveal: stdout
+```
+```input
+3
+1
+2
+```
+```output
+[2, 3]
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Quicksort + Filter → Filter + Quicksort (filter first, sort only the survivors). Guaranteed hit.
+```
+
+### `fuseSortThenTopK`
+
+Catalog row 1.
+
+**Pattern.** `Sort` immediately followed by `Select Top K`.
+
+**Rewrite.** One partial selection ("Cursed Quickselect").
+
+**Refusal.** Not `List<Int>`; anything between the two stages.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n\n"
+Cursed Technique: Split Each by "\n"
+Channeled Energy: Convert Each List to Integers
+Maximum Technique: Sum Each Group
+Domain Expansion: Quicksort, Descending
+Maximum Technique: Select Top 3, Sum
+Reveal: stdout
+```
+```input
+1000
+2000
+
+4000
+
+5000
+6000
+
+7000
+```
+```output
+22000
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Quicksort (Descending) + Top 3 → Cursed Quickselect. Guaranteed hit.
+```
+
+### `fuseSortTakeItem`
+
+Catalog row 5.
+
+**Pattern.** A full `Sort` feeding a single `Take Item k`.
+
+**Rewrite.** Quickselect of the k-th order statistic, O(n) instead of
+O(n log n).
+
+**Refusal.** Not `List<Int>`; the index is not a literal.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Domain Expansion: Quicksort, Descending
+Cursed Technique: Take Item 1
+Reveal: stdout
+```
+```input
+5
+3
+9
+1
+```
+```output
+5
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Quicksort (Descending) + Take Item 1 → Cursed Quickselect (kth order statistic). Guaranteed hit.
+```
+
+### `fuseAllPairsSum`
+
+Catalog row 2.
+
+**Pattern.** `All Pairs` (k = 2) over `List<Int>`, `Mode: First` or `Count`,
+with `Using: (a, b) -> a + b = K` and K an integer literal.
+
+**Rewrite.** An O(n) hash-set complement scan ("Cursed Hash-Set Scan").
+
+**Refusal.** Target not a literal (lint then prints a `perf` warning, see
+[diagnostics.md](diagnostics.md#the-compilers-opinions)); the two parameter
+names are the same; other modes; not `List<Int>`.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Domain Expansion: All Pairs
+    Mode: First
+    Using: (a, b) -> a + b = 2020
+Maximum Technique: Product
+Reveal: stdout
+```
+```input
+1721
+979
+366
+299
+675
+1456
+```
+```output
+514579
+```
+
+### `fusePairDiff`
+
+Catalog row 3.
+
+**Pattern.** `All Pairs` (k = 2) with `(a, b) -> a - b = K` or `b - a = K`.
+
+**Rewrite.** O(n) complement scan.
+
+**Refusal.** As for `fuseAllPairsSum`.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Domain Expansion: All Pairs
+    Mode: Count
+    Using: (a, b) -> a - b = 3
+Reveal: stdout
+```
+```input
+4
+1
+7
+2
+```
+```output
+1
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote All Pairs (difference = 3) → Cursed Hash-Set Scan. Guaranteed hit.
+```
+
+### `fuseAllPairsProduct`
+
+Catalog row 7.
+
+**Pattern.** `All Pairs` (k = 2) over `List<Int>` with `(a, b) -> a * b = K`.
+
+**Rewrite.** O(n) divisor scan ("Cursed Divisor Scan"). K = 0 is handled by
+counting zeros, because a zero pairs with everything.
+
+**Refusal.** As for `fuseAllPairsSum`. Assumes products stay within int64.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Domain Expansion: All Pairs
+    Mode: Count
+    Using: (a, b) -> a * b = 12
+Reveal: stdout
+```
+```input
+3
+4
+6
+2
+```
+```output
+2
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote All Pairs (product = 12) → Cursed Divisor Scan. Guaranteed hit.
+```
+
+### `fuseTripleSum`
+
+Catalog row 4.
+
+**Pattern.** `Combinations 3` over `List<Int>`, `Mode: First` or `Count`,
+with `(a, b, c) -> a + b + c = K` in any operand order, literal on either side.
+
+**Rewrite.** O(n²) hashing ("Cursed Hash-Set Triple Scan").
+
+**Refusal.** As for `fuseAllPairsSum`.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Domain Expansion: Combinations 3
+    Mode: First
+    Using: (a, b, c) -> a + b + c = 2020
+Maximum Technique: Product
+Reveal: stdout
+```
+```input
+1721
+979
+366
+299
+675
+1456
+```
+```output
+241861950
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Combinations 3 (sum = 2020) → Cursed Hash-Set Triple Scan. Guaranteed hit.
+```
+
+### `fuseLinearMapExtremum`
+
+Catalog row 6.
+
+**Pattern.** `Map Each ((x) -> a*x + b)` followed by `Max` or `Min`.
+
+**Rewrite.** Take the extremum of the input (the opposite one when a < 0),
+then apply the lambda once.
+
+**Refusal.** Not linear; not `List<Int>`.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Map Each
+    Using: (x) -> 0 - 2 * x + 1
+Maximum Technique: Max
+Reveal: stdout
+```
+```input
+5
+3
+9
+1
+```
+```output
+-1
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Map Each (linear) + Max → input Min + one application (monotone maps commute with extrema). Guaranteed hit.
+```
+
+### `fuseWindowReduce`
+
+Catalog row 8.
+
+**Pattern.** `Window size [step]` over `List<Int>` feeding `Map Each` with
+exactly `(w) -> sum(w)`, `max(w)` or `min(w)`.
+
+**Rewrite.** One streaming pass: prefix sums for `sum`, a monotonic deque for
+`max`/`min` ("Cursed Sliding-Window Sum" and siblings).
+
+**Refusal.** Any other per-window lambda; not `List<Int>`.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Window 3
+Cursed Technique: Map Each
+    Using: (w) -> sum(w)
+Reveal: stdout
+```
+```input
+1
+2
+3
+4
+5
+```
+```output
+[6, 9, 12]
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Window 3 + Map Each (sum) → Cursed Sliding-Window Sum (one pass, no window lists). Guaranteed hit.
+```
+
+### `fuseSearchTarget`
+
+Catalog row 9.
+
+**Pattern.** A BFS or Dijkstra distance grid read only by
+`Apply ((g) -> at(g, R, C))` with literal coordinates.
+
+**Rewrite.** An early-exit search that stops when the target cell settles.
+The value is the same, including -1 for an unreachable target.
+
+**Refusal.** Coordinates not literal; the grid used for anything else.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Channeled Energy: Convert To Grid
+Domain Expansion: BFS from 0 0
+    Using: (c) -> c = "."
+Cursed Technique: Apply
+    Using: (g) -> at(g, 2, 2)
+Reveal: stdout
+```
+```input
+...
+...
+...
+```
+```output
+4
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote BFS + at(2, 2) → early-exit search (stops when the target settles). Guaranteed hit.
+```
+
+### `fuseFilterFirst`
+
+Catalog row 10.
+
+**Pattern.** `Filter` followed by `Take Item 0`.
+
+**Rewrite.** `Find` ("Cursed First Match"), which stops at the first hit. On
+no match it reports the `Take Item` error, as before.
+
+**Refusal.** The predicate can fail.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Filter
+    Using: (x) -> x > 5
+Cursed Technique: Take Item 0
+Reveal: stdout
+```
+```input
+1
+7
+3
+9
+```
+```output
+7
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Filter + Take Item 0 → Cursed First Match (stops at the first hit). Guaranteed hit.
+```
+
+### `fuseUnfoldStream`
+
+Catalog row 11.
+
+**Pattern.** A bounded `Unfold` followed by elementwise `Map Each` / `Filter`
+stages, optionally ended by `Apply ((x) -> take(x, N))`.
+
+**Rewrite.** One `Stream` loop ("Cursed Stream") that never builds the
+intermediate lists, and stops after N survivors when there is a `take`.
+
+**Refusal.** Lambdas that are not pure and total; anything else in the run.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Apply
+    Using: (t) -> 1
+Cursed Technique: Unfold
+    While: (x) -> x < 1000
+    Using: (x) -> x + 1
+Cursed Technique: Map Each
+    Using: (x) -> x * 2
+Cursed Technique: Filter
+    Using: (x) -> x % 3 = 0
+Cursed Technique: Apply
+    Using: (x) -> take(x, 5)
+Reveal: stdout
+```
+```input
+x
+```
+```output
+[6, 12, 18, 24, 30]
+```
+
+### `fuseFoldIdioms`
+
+Catalog row 36.
+
+**Pattern.** `Fold` with `Seed: 0` whose lambda is one of:
+`acc + 1` (→ `Count`), `acc + f(x)` (→ `Sum By f`),
+`if p(x) then acc + 1 else acc` (→ `Count Matching p`),
+`if p(x) then acc + f(x) else acc` (→ `Sum By`).
+
+**Refusal.** Seed not 0; `p` or `f` not total (the named reduction would
+report a failure under a different name).
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Maximum Technique: Fold
+    Seed: 0
+    Using: (acc, x) -> acc + 1
+Reveal: stdout
+```
+```input
+3
+1
+3
+```
+```output
+3
+```
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Maximum Technique: Fold
+    Seed: 0
+    Using: (acc, x) -> acc + x * x
+Reveal: stdout
+```
+```input
+3
+1
+3
+```
+```output
+19
+```
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Maximum Technique: Fold
+    Seed: 0
+    Using: (acc, x) -> if x > 2 then acc + 1 else acc
+Reveal: stdout
+```
+```input
+1
+5
+3
+```
+```output
+2
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Fold (Seed: 0, a conditional count) → Count Matching. Guaranteed hit.
+```
+
+### `fuseCountCompare`
+
+Catalog row 40.
+
+**Pattern.** `Count Matching p` (or `Filter p` + `length`) followed by an
+`Apply` that only compares the count with zero.
+
+**Rewrite.** `c > 0` → `Any p`; `c = 0` → `All (not p)`. Both stop at the
+first element that settles the answer.
+
+**Refusal.** `p` not pure and total; any other comparison.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Maximum Technique: Count Matching
+    Using: (x) -> x > 5
+Cursed Technique: Apply
+    Using: (c) -> c = 0
+Reveal: stdout
+```
+```input
+3
+1
+3
+```
+```output
+true
+```
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Maximum Technique: Count Matching
+    Using: (x) -> x > 2
+Cursed Technique: Apply
+    Using: (c) -> c > 0
+Reveal: stdout
+```
+```input
+3
+1
+3
+```
+```output
+true
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Count Matching + Apply (count > 0) → Any (stops at the first match instead of counting them all). Guaranteed hit.
+```
+
+### `hoistTakeItemBeforeMap`
+
+Catalog row 41.
+
+**Pattern.** `Map Each f` followed by `Take Item k`.
+
+**Rewrite.** `Take Item k` then `Apply f`: f runs once.
+
+**Refusal.** f not pure and total.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Map Each
+    Using: (x) -> x * x
+Cursed Technique: Take Item 2
+Reveal: stdout
+```
+```input
+3
+1
+4
+```
+```output
+16
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Map Each + Take Item 2 → Take Item 2 + Apply (the lambda runs once, on the element that is kept). Guaranteed hit.
+```
+
+### `pushTakeBack`
+
+Catalog row 49.
+
+**Pattern.** `Map Each f` or `Window s t` followed by
+`Apply ((xs) -> take(xs, N))`.
+
+**Rewrite.** The `take` moves in front. For a window, the take is enlarged to
+`(N-1)·t + s` so the same N windows are built.
+
+**Refusal.** f not pure and total.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Extract Integers
+Cursed Technique: Map Each
+    Using: (x) -> x * x
+Cursed Technique: Apply
+    Using: (x) -> take(x, 3)
+Reveal: stdout
+```
+```input
+1 2 3 4 5
+```
+```output
+[1, 4, 9]
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Map Each + Apply (take 3) → Apply (take 3) + Map Each (the lambda runs on the elements kept, not on all of them). Guaranteed hit.
+```
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Extract Integers
+Cursed Technique: Window 3
+Cursed Technique: Apply
+    Using: (x) -> take(x, 2)
+Reveal: stdout
+```
+```input
+1 2 3 4 5
+```
+```output
+[[1, 2, 3], [2, 3, 4]]
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Window + Apply (take 2) → Apply (take 4) + Window (only the windows that are kept get built). Guaranteed hit.
+```
+
+### `canonicalizeWindowPairs`
+
+Catalog row 42.
+
+**Pattern.** `Window 2` (step 1) whose consumer reads each window only by
+`first`, `last`, `item(w, 0)` or `item(w, 1)`.
+
+**Rewrite.** `Pairs`, which yields tuples. Tuple reads are total, which lets
+later passes fire.
+
+**Refusal.** The consumer's output contains the window itself; other reads.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Extract Integers
+Cursed Technique: Window 2
+Maximum Technique: Count Matching
+    Using: (w) -> first(w) < last(w)
+Reveal: stdout
+```
+```input
+199 200 208 210 200 207
+```
+```output
+4
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Window 2 + Count Matching → Pairs + Count Matching (each window was only read at its two ends; a pair is a tuple, not a list). Guaranteed hit.
+```
+
+### `fuseWindowPositions`
+
+Catalog row 50.
+
+**Pattern.** `Window size [step]` whose consumer reads each window only at
+fixed positions.
+
+**Rewrite.** `Window Positions`, reading those elements straight from the list.
+
+**Refusal.** A read `item(w, c)` that could fail (c ≥ size), since its error
+cannot be reproduced.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Extract Integers
+Cursed Technique: Window 3
+Cursed Technique: Map Each
+    Using: (w) -> if first(w) = last(w) then first(w) else 0
+Reveal: stdout
+```
+```input
+1 2 1 5 5 5
+```
+```output
+[1, 0, 0, 5]
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Window 3 + Map Each → Window Positions + Map Each (each window is read only at position 0, position 2, so those elements are read straight from the list instead of every window being copied). Guaranteed hit.
+```
+
+### `fuseDuplicateCheck`
+
+Catalog row 43.
+
+**Pattern.** A duplicate check written without a set: `Sort · Pairs · Any`
+comparing neighbours, or `All Pairs` with `a = b` feeding `Any`/`All`, or
+`All Pairs Mode: Any` with `a = b`.
+
+**Rewrite.** One hash pass (`length(unique(xs)) < length(xs)` and its mirror).
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by " "
+Domain Expansion: All Pairs
+    Mode: Any
+    Using: (a, b) -> a = b
+Reveal: stdout
+```
+```input
+aa bb cc aa
+```
+```output
+true
+```
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by " "
+Domain Expansion: Sort
+Cursed Technique: Window 2
+Maximum Technique: Any
+    Using: (a) -> first(a) = last(a)
+Reveal: stdout
+```
+```input
+aa bb cc dd aa
+```
+```output
+true
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Sort + Window 2 + Any (neighbours equal) → one hash pass (a duplicate check needs a set, not an ordering). Guaranteed hit.
+```
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by " "
+Domain Expansion: All Pairs
+    Mode: Map
+    Using: (a, b) -> if a = b then 0 else 1
+Maximum Technique: Any
+    Using: (x) -> x = 0
+Reveal: stdout
+```
+```input
+aa bb cc dd ee
+```
+```output
+false
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote All Pairs (a = b) + Any → one hash pass (a duplicate check needs a set, not every pair). Guaranteed hit.
+```
+
+### `fuseCountByIf`
+
+Catalog row 44.
+
+**Pattern.** `Sum By (x) -> if p(x) then 1 else 0` (or `0 else 1`).
+
+**Rewrite.** `Count Matching p` (or `not p`).
+
+**Refusal.** `p` not total.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Extract Integers
+Maximum Technique: Sum By
+    Using: (x) -> if x > 2 then 0 else 1
+Reveal: stdout
+```
+```input
+1 2 3 4 5
+```
+```output
+2
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Sum By (if … then 1 else 0) → Count Matching (a Bool was being turned into a number to be summed). Guaranteed hit.
+```
+
+### `elideFilterBeforeFlatten`
+
+Catalog row 45.
+
+**Pattern.** `Filter (xs) -> length(xs) > 0` in front of `Flatten`.
+
+**Rewrite.** The filter is dropped.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Extract Integers
+Cursed Technique: Filter
+    Using: (xs) -> length(xs) > 0
+Cursed Technique: Flatten
+Reveal: stdout
+```
+```input
+1 2
+
+3
+```
+```output
+[1, 2, 3]
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Filter (non-empty) + Flatten → Flatten (an empty list adds nothing to a concatenation). Guaranteed hit.
+```
+
+### `stopIterateAtRepeat`
+
+Catalog row 46.
+
+**Pattern.** `Iterate N` (optionally followed by `Map Each`) feeding
+`Find Cycle`.
+
+**Rewrite.** The `Iterate` stops at its first repeated state (Brent's
+algorithm).
+
+**Refusal.** The step is not deterministic.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Apply
+    Using: (t) -> toint(t)
+Cursed Technique: Iterate 50000
+    Using: (x) -> mod(x * 3, 7)
+Maximum Technique: Find Cycle
+Reveal: stdout
+```
+```input
+1
+```
+```output
+[0, 6]
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Iterate 50000 + Find Cycle → an Iterate that stops at its first repeated state (everything after a repeat is a copy of what came before). Guaranteed hit.
+```
+
+### `fuseSortReverse`
+
+Catalog row 14.
+
+**Pattern.** `Sort` followed by `Reverse`, on `List<Int>`.
+
+**Rewrite.** One `Sort` in the opposite direction.
+
+**Refusal.** Not `List<Int>` (see refusal examples).
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Domain Expansion: Quicksort
+Reverse Cursed Technique: Reverse
+Reveal: stdout
+```
+```input
+3
+1
+2
+```
+```output
+[3, 2, 1]
+```
+
+### `elideRedundantSort`
+
+Catalog row 12.
+
+**Pattern.** A `Sort` immediately followed by another `Sort`.
+
+**Rewrite.** The first is dropped.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Domain Expansion: Quicksort, Descending
+Domain Expansion: Quicksort
+Reveal: stdout
+```
+```input
+3
+1
+2
+```
+```output
+[1, 2, 3]
+```
+
+### `hoistUniqueBeforeSort`
+
+Catalog row 18.
+
+**Pattern.** `Sort` followed by `Unique`.
+
+**Rewrite.** `Unique` then `Sort`.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Domain Expansion: Quicksort
+Cursed Technique: Unique
+Reveal: stdout
+```
+```input
+3
+1
+3
+2
+```
+```output
+[1, 2, 3]
+```
+
+### `elideReorderBeforeReduce`
+
+Catalog row 15.
+
+**Pattern.** `Sort` or `Reverse` whose only consumer is an order-insensitive
+reduction (`Sum`, `Count`, `Max`, …).
+
+**Rewrite.** The reorder is dropped.
+
+**Refusal.** Float lists (Float sums depend on order).
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Domain Expansion: Quicksort
+Maximum Technique: Sum
+Reveal: stdout
+```
+```input
+3
+1
+2
+```
+```output
+6
+```
+
+### `elideReorderAcrossStages`
+
+Catalog row 37.
+
+**Pattern.** As `elideReorderBeforeReduce`, but with elementwise stages in between.
+
+**Rewrite.** The reorder is dropped.
+
+**Refusal.** An intermediate stage is not pure and total.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Domain Expansion: Quicksort
+Cursed Technique: Map Each
+    Using: (x) -> x * x
+Maximum Technique: Sum
+Reveal: stdout
+```
+```input
+3
+1
+2
+```
+```output
+14
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Sort + Map Each + Sum → Map Each + Sum (every stage after the Sort works one element at a time, so its ordering never reaches the result). Guaranteed hit.
+```
+
+### `cancelReversePairs`
+
+Catalog row 13.
+
+**Pattern.** `Reverse` followed by `Reverse`.
+
+**Rewrite.** Both are removed.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Reverse Cursed Technique: Reverse
+Reverse Cursed Technique: Reverse
+Reveal: stdout
+```
+```input
+3
+1
+2
+```
+```output
+[3, 1, 2]
+```
+
+### `elideRedundantUnique`
+
+Catalog row 16.
+
+**Pattern.** Two adjacent `Unique` stages.
+
+**Rewrite.** The second is removed.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Unique
+Cursed Technique: Unique
+Reveal: stdout
+```
+```input
+3
+1
+3
+```
+```output
+[3, 1]
+```
+
+### `elideUniqueBeforeExtremum`
+
+Catalog row 17.
+
+**Pattern.** `Unique` feeding `Max` or `Min`.
+
+**Rewrite.** The `Unique` is removed.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Unique
+Maximum Technique: Max
+Reveal: stdout
+```
+```input
+3
+1
+3
+```
+```output
+3
+```
+
+### `fuseUniqueCount`
+
+Catalog row 39.
+
+**Pattern.** `Unique` followed by `Count`.
+
+**Rewrite.** `Count Distinct`.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Unique
+Maximum Technique: Count
+Reveal: stdout
+```
+```input
+3
+1
+3
+```
+```output
+2
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Unique + Count → Count Distinct (the set is counted, the deduplicated list never built). Guaranteed hit.
+```
+
+### `elideIdentityMap`
+
+Catalog row 19.
+
+**Pattern.** `Map Each ((x) -> x)`.
+
+**Rewrite.** The stage is removed.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Map Each
+    Using: (x) -> x
+Reveal: stdout
+```
+```input
+3
+1
+2
+```
+```output
+[3, 1, 2]
+```
+
+### `elideMapBeforeCount`
+
+Catalog row 20.
+
+**Pattern.** `Map Each` feeding `Count`.
+
+**Rewrite.** The map is removed.
+
+**Refusal.** The lambda is not total (see refusal examples).
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Map Each
+    Using: (x) -> x * 10
+Maximum Technique: Count
+Reveal: stdout
+```
+```input
+3
+1
+2
+```
+```output
+3
+```
+
+### `fuseMapMap`
+
+Catalog row 21.
+
+**Pattern.** Two adjacent `Map Each` stages.
+
+**Rewrite.** One `Map Each` with the composed lambda. If the first body calls
+something and the second reads its parameter more than once, the first result
+is bound rather than substituted.
+
+**Refusal.** The first body is not total; either lambda is effectful.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Map Each
+    Using: (x) -> x + 1
+Cursed Technique: Map Each
+    Using: (y) -> y * 2
+Reveal: stdout
+```
+```input
+3
+1
+2
+```
+```output
+[8, 4, 6]
+```
+
+### `mergeEachBodies`
+
+Catalog row 47.
+
+**Pattern.** `Map Each A` followed by a per-element stage B (`Map Each`,
+`Sum By`, `Count Matching`, `Any`, `All`).
+
+**Rewrite.** One stage over the joined bodies.
+
+**Refusal.** A is not total (the failure reported first could change).
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Extract Integers
+Cursed Technique: Map Each
+    Reverse Cursed Technique: Reverse
+Maximum Technique: Sum By
+    Using: (ys) -> sum(take(ys, 1))
+Reveal: stdout
+```
+```input
+1 2
+3 4
+```
+```output
+6
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain rewrote Map Each + Sum By → one Sum By over the joined bodies (one loop; the first body cannot fail, so no failure moves). Guaranteed hit.
+```
+
+### `fuseFilterFilter`
+
+Catalog row 22.
+
+**Pattern.** Two adjacent `Filter` stages.
+
+**Rewrite.** One `Filter` with the conjunction.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Filter
+    Using: (x) -> x > 1
+Cursed Technique: Filter
+    Using: (x) -> x < 6
+Reveal: stdout
+```
+```input
+3
+1
+2
+8
+5
+```
+```output
+[3, 2, 5]
+```
+
+### `fuseFilterCount`
+
+Catalog row 23.
+
+**Pattern.** `Filter` followed by `Count`.
+
+**Rewrite.** `Count Matching`.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Filter
+    Using: (x) -> x > 2
+Maximum Technique: Count
+Reveal: stdout
+```
+```input
+3
+1
+2
+8
+5
+```
+```output
+3
+```
+
+### `fuseFoldSum`
+
+Catalog row 24.
+
+**Pattern.** `Fold` with `Seed: 0` and `(acc, x) -> acc + x` (either order).
+
+**Rewrite.** `Sum`.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Maximum Technique: Fold
+    Seed: 0
+    Using: (acc, x) -> acc + x
+Reveal: stdout
+```
+```input
+3
+1
+2
+```
+```output
+6
+```
+
+### `fuseTextFold`
+
+Catalog row 30.
+
+**Pattern.** `Fold` with a Text seed and `(acc, x) -> acc + e1 + e2 …`, where
+no `eᵢ` reads `acc`.
+
+**Rewrite.** One buffer appended once per element (the fold was quadratic).
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Maximum Technique: Fold
+    Seed: ">"
+    Using: (acc, w) -> acc + w + "."
+Reveal: stdout
+```
+```input
+a
+b
+c
+```
+```output
+>a.b.c.
+```
+
+### `fuseMapReduceBy`
+
+Catalog row 26.
+
+**Pattern.** `Map Each` feeding `Sum` or `Product`, over Int.
+
+**Rewrite.** `Sum By` / `Product By`.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Map Each
+    Using: (x) -> x * x
+Maximum Technique: Sum
+Reveal: stdout
+```
+```input
+3
+1
+2
+```
+```output
+14
+```
+
+### `fuseGroupReduce`
+
+Catalog row 27.
+
+**Pattern.** `Group By` feeding `Map Values` with exactly `(b) -> sum(b)` over
+Int, or `(b) -> length(b)`.
+
+**Rewrite.** A per-key running sum or count; no group lists are built.
+
+**Refusal.** Any other per-group lambda.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Maximum Technique: Group By
+    Using: (n) -> n % 2
+Cursed Technique: Map Values
+    Using: (b) -> sum(b)
+Reveal: stdout
+```
+```input
+1
+2
+3
+4
+5
+```
+```output
+{1: 9, 0: 6}
+```
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Maximum Technique: Group By
+    Using: (n) -> n % 2
+Cursed Technique: Map Values
+    Using: (b) -> length(b)
+Reveal: stdout
+```
+```input
+1
+2
+3
+4
+5
+```
+```output
+{1: 3, 0: 2}
+```
+
+### `fuseZipWith`
+
+Catalog row 28.
+
+**Pattern.** `Zip` with a two-channel `From:` followed by `Map Each`.
+
+**Rewrite.** One pass; the list of tuples is never built.
+
+**Refusal.** Not exactly two channels.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Channel "doubled":
+    Cursed Technique: Map Each
+        Using: (x) -> x * 2
+Channel "squared":
+    Cursed Technique: Map Each
+        Using: (x) -> x * x
+Maximum Technique: Zip
+    From: doubled, squared
+Cursed Technique: Map Each
+    Using: (p) -> item(p, 0) + item(p, 1)
+Reveal: stdout
+```
+```input
+1
+2
+3
+4
+```
+```output
+[3, 8, 15, 24]
+```
+
+### `elideConstPredicates`
+
+Catalog row 25.
+
+**Pattern.** A `Filter` or `Count Matching` whose predicate folded to a
+literal.
+
+**Rewrite.** Always-true `Filter` disappears (top level only); always-false
+`Filter` returns `[]`; always-true `Count Matching` becomes `Count`;
+always-false returns 0.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Filter
+    Using: (x) -> 1 > 2
+Reveal: stdout
+```
+```input
+1
+2
+3
+```
+```output
+[]
+```
+
+### `elideConstEarlyExits`
+
+Catalog row 29.
+
+**Pattern.** `Take While`, `Drop While`, `Any` or `All` with a constant
+predicate.
+
+**Rewrite.** `Take While true` / `Drop While false` are removed; `Any`/`All`
+become a constant or an emptiness test.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Take While
+    Using: (x) -> 2 > 1
+Reveal: stdout
+```
+```input
+1
+2
+3
+```
+```output
+[1, 2, 3]
+```
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Maximum Technique: Any
+    Using: (x) -> 1 = 1
+Reveal: stdout
+```
+```input
+1
+2
+3
+```
+```output
+true
+```
+
+### `hoistInvariants`
+
+Catalog row 31.
+
+**Pattern.** A part of a stage's lambda that mentions none of the lambda's
+parameters and is real work (a sort, a set build, a map's keys).
+
+**Rewrite.** It is computed once when the stage starts, through a synthesized
+`Consider` binding. A list used only with `contains` is turned into a set
+once.
+
+**Refusal.** The expression can fail (computing it up front would fail even
+on an empty input); it sits in a lambda shared by several stages; its type is
+not known. Each refusal is reported by lint as a `perf` warning that suggests
+writing the `Consider` yourself (see [diagnostics.md](diagnostics.md#the-compilers-opinions)).
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Map Each
+    Consider all Of Itself
+    Using: (x) -> x * 100 + sum(sort(all))
+Reveal: stdout
+```
+```input
+3
+1
+2
+```
+```output
+[306, 106, 206]
+```
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Filter
+    Consider wanted Of (xs) -> take(xs, 2)
+    Using: (x) -> contains(wanted, x)
+Reveal: stdout
+```
+```input
+3
+1
+2
+5
+```
+```output
+[3, 1]
+```
+
+### `markLinearAccumulators`
+
+Catalog row 51.
+
+**Pattern.** An accumulator update (`insert`, `put`, `setat`, `set`,
+`addnode`, `addedge`) inside a `Fold`, `Reduce`, `Fold From:`, or the state of
+a one-stage `While` or `Repeat`, where the old value is never read after the
+update.
+
+**Rewrite.** The update writes in place instead of copying.
+
+**Refusal.** The accumulator is read again after the update, the receiver is
+not rooted in the state, the collection kind is not supported, the body is
+effectful, the storage escapes, or the state cannot be owned. Each refusal is
+reported by `domain expansion: lint` as a `perf` hint and listed by
+`domain expansion: optimize` under "accumulator updates that still copy". The
+reason codes in `optimizer/declined.go` are `receiver-not-rooted`,
+`collection-kind`, `read-after-write`, `effectful-body`, `storage-escapes`,
+`unownable-state` and `unreachable-stage`.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by ","
+Maximum Technique: Fold
+    Seed: (xs) -> emptymap("", 0)
+    Using: (acc, w) -> insert(acc, w, getor(acc, w, 0) + 1)
+Reveal: stdout
+```
+```input
+a,b,a
+```
+```output
+{a: 2, b: 1}
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain made 1 accumulator update(s) in Fold write in place — the copy was never read. Guaranteed hit.
+```
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Simple Domain: While
+    Using: (xs) -> item(xs, 0) < 5
+    Cursed Technique: Apply
+        Using: (xs) -> set(xs, 0, item(xs, 0) + 1)
+Reveal: stdout
+```
+```input
+1
+2
+3
+```
+```output
+[5, 2, 3]
+```
+
+With `--explain`, stderr reads:
+
+```text
+[explain] Domain made 1 state update(s) in While write in place — the copy was never read. Guaranteed hit.
+```
 
 ## The safety rules every pass obeys
 
@@ -442,7 +2321,7 @@ So the rule is opt-in, and there are two ways to opt in.
 through `readArg` and moves it onto the fused node with `writeMeta`, never
 touching `Meta` directly. The value is resolved at run time through the
 primitive's own resolver — bound check included — so the rewrite cannot turn
-an error into a success (safety rule 2). Two passes do this:
+an error into a success (safety rule 2). Three passes do this:
 
 | Pass | Argument | Why it can carry |
 |---|---|---|
@@ -602,6 +2481,130 @@ builds a search's mask straight from input lines so the grid is never
 materialized — and a measured start is a lambda *over that grid*. There would
 be nothing to measure from, so the fusion refuses a measured start and the
 ordinary path, which does build the grid, handles it.
+
+## Refusal examples
+
+In each of these `--explain` prints only `[explain] no optimizations applied.`
+and the program runs as written.
+
+`Sort` + `Reverse` on a list of Text is not fused: `fuseSortReverse` fires
+only on `List<Int>`.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Domain Expansion: Quicksort
+Reverse Cursed Technique: Reverse
+Reveal: stdout
+```
+```input
+b
+a
+c
+```
+```output
+[c, b, a]
+```
+
+`Map Each` + `Count` keeps the map when its lambda can fail
+(`elideMapBeforeCount`), so the naive pipeline's error survives:
+
+```domain ignore
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Map Each
+    Using: (x) -> 12 / x
+Maximum Technique: Count
+Reveal: stdout
+```
+
+```text
+$ printf '3\n0\n2\n' | domain run mapcount_fail.domain
+domain: 3:1: element 1: 4:22: division by zero (in Map Each)
+$ echo $?
+1
+```
+
+`Sort` + `Sum` over Floats keeps the sort (`elideReorderBeforeReduce` skips
+Float, whose sums depend on order):
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Map Each
+    Using: (s) -> tofloat(s)
+Domain Expansion: Quicksort
+Maximum Technique: Sum
+Reveal: stdout
+```
+```input
+1.5
+2.25
+```
+```output
+3.75
+```
+
+Two `Map Each` stages are not fused when one reads a global that is written
+later; every pass stands down on such a stage (see
+[Stages that touch a global](#stages-that-touch-a-global)):
+
+```domain run
+Cursed Energy: stdin
+Cursed Object: n As 10
+Shikigami: Ints
+Cursed Technique: Map Each
+    Using: (x) -> x + n
+Cursed Technique: Map Each
+    Using: (x) -> x * 2
+Cursed Tool: n Of Count
+Maximum Technique: Sum
+Reveal: stdout
+```
+```input
+1
+2
+3
+```
+```output
+72
+```
+
+A pair scan whose target is computed at run time keeps the O(n²) scan
+(`fuseAllPairsSum` needs a literal). Without `--quiet`, `domain run` also
+prints a performance warning:
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Domain Expansion: All Pairs
+    Consider target Of (xs) -> first(xs)
+    Mode: Count
+    Using: (a, b) -> a + b = target
+Reveal: stdout
+```
+```input
+5
+1
+4
+3
+2
+```
+```output
+2
+```
+
+```text
+$ domain run pairs_var.domain < pairs_var.input     # stderr
+warning[perf]: this All Pairs tries every combination — O(n²) — because its target `target` is not a number written in the program
+  --> pairs_var.domain:3:1
+   3 | Domain Expansion: All Pairs
+     | ^^^^^^
+  help: with the target written as an integer literal, the compiler runs this as an O(n) hash scan instead; if the target is a constant, write it in
+  note: the hash scans are specialised on the target at compile time, so one that is only known when the program runs keeps the scan as written
+
+1 performance note(s) — the program runs either way; --quiet hides them
+```
 
 ## Flags
 

@@ -40,7 +40,7 @@ Reveal: stdout
 ```
 
 There is no state but one implicit **current value**, and each line transforms
-it. `--stats` prints exactly that:
+it. `--stats` prints exactly that (its header line and timing columns cut here):
 
 ```
     #  stage                                  out type                size
@@ -252,8 +252,8 @@ Every number down to one digit, with no count and no predicate: it stops when a
 lap changes nothing. `--stats --verbose` shows how many that took:
 
 ```
-    4  Iterate Until Fixed Point (5 frames, …  List<Int>     4
-       ↳ Map Each                              List<Int>     4    ×5
+    4  Iterate Until Fixed Point (5 frames, … List<Int>                  4
+       ↳ Map Each                             List<Int>                  4  ×5
 ```
 
 Five laps — a number nothing in the program mentions, because the input is what
@@ -452,8 +452,8 @@ branch at run time.
 
 ## When a lambda cannot do the job
 
-The expression layer has no higher-order builtins: nothing in it maps, filters
-or searches. So once a lambda's parameter is itself a list, a job that needs a
+The expression layer has no higher-order builtins: no builtin takes a lambda,
+so nothing in it can map or filter a list by a rule of your own. So once a lambda's parameter is itself a list, a job that needs a
 *primitive* has no expression spelling at all.
 
 **Indent a pipeline where the lambda would go.** It runs in the lambda's place,
@@ -538,7 +538,9 @@ written out fires just the same through the name. The same is true across an
 A Shikigami may declare its pipeline type (`: List<Int> -> Int`), and then the
 mismatch is reported against the *call* rather than surfacing from somewhere
 inside the inlined body. It may not be recursive: an inlined body has no finite
-expansion, and `Domain Expansion: Explore` is the answer for a search.
+expansion. `Domain Expansion: Explore` is the answer for a search over states,
+and a [Domain Expansion function](language.md#domain-expansion--your-own-functions)
+is the answer for recursion over values.
 
 ---
 

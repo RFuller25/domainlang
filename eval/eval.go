@@ -256,7 +256,7 @@ func evalCall(x *ast.CallExpr, env Env, types typecheck.Env) (ir.Value, error) {
 
 	switch name {
 	case "tojson":
-		s, err := ir.ToJSON(args[0])
+		s, err := ir.ToJSON(args[0], x.Typed)
 		if err != nil {
 			return fail("tojson(): %v", err)
 		}
@@ -288,7 +288,7 @@ func evalCall(x *ast.CallExpr, env Env, types typecheck.Env) (ir.Value, error) {
 	case "text":
 		// Rendered the way Reveal would render it, so a cell, a score and a
 		// label all become panels without the caller writing totext().
-		return ir.TextView(ir.FormatValue(args[0])), nil
+		return ir.TextView(ir.FormatValueTyped(args[0], x.Typed)), nil
 	case "blank":
 		return ir.BlankView(), nil
 	case "stack", "beside":
@@ -620,6 +620,17 @@ func evalCall(x *ast.CallExpr, env Env, types typecheck.Env) (ir.Value, error) {
 		}
 		if len(xs) == 0 {
 			return fail("%s of an empty list is undefined", name)
+		}
+		switch xs[0].(type) {
+		case int64, float64:
+		default: // Text, a tuple, an ordered Lineage: the first of equals wins
+			acc := xs[0]
+			for _, x := range xs[1:] {
+				if c := ir.Compare(x, acc); name == "min" && c < 0 || name == "max" && c > 0 {
+					acc = x
+				}
+			}
+			return acc, nil
 		}
 		if listHasFloat(xs) {
 			fs, err := ir.AsFloatSlice(args[0])

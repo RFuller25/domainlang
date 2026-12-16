@@ -155,7 +155,8 @@ type Inspection struct {
 	// TypeStep is the *concrete* step this call makes, which the signature's
 	// type variables do not show: "Text → List<Text>" with T resolved.
 	TypeStep string
-	// DocAnchor links into primitives.md.
+	// DocAnchor is where the primitive is documented, as page#anchor
+	// ("ref-reductions.md#sum").
 	DocAnchor string
 }
 
@@ -180,7 +181,7 @@ func (a *Analysis) InspectLine(line int) (Inspection, bool) {
 						Title:     prim.Keyword + ": " + prim.ID,
 						Signature: doc.Signature,
 						Summary:   doc.Summary,
-						DocAnchor: doc.DocAnchor,
+						DocAnchor: doc.DocRef(),
 					}
 					if n := nodeOnLine(a.Pipe, line); n != nil {
 						ins.TypeStep = typeStep(n)

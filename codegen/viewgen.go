@@ -242,7 +242,7 @@ func dmViewAlign(v dmView, w, h int64, how string) dmView {
 	switch how {
 	case "left", "center", "right":
 	default:
-		panic("align(): " + how + " is not an alignment")
+		dmFail("align(): %q is not an alignment; use \"left\", \"center\" or \"right\"", how)
 	}
 	return dmView{kind: dmVAlign, w: int(w), h: int(h), align: how, kids: []dmView{v}}
 }

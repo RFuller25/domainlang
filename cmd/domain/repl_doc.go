@@ -152,7 +152,7 @@ func (b *docBrowser) view(width, height int) string {
 	if doc, ok := b.selected(); ok {
 		out.WriteString("\n" + truncateVis(doc.Summary, max(width-2, 20)) + "\n")
 		if base := docsBaseURL(); base != "" {
-			out.WriteString(styDim.Render(docsLink(base+"#/primitives#"+doc.DocAnchor, "primitives", true)) + "\n")
+			out.WriteString(styDim.Render(docsLink(base+doc.DocRoute(), strings.TrimPrefix(doc.DocRoute(), "#/"), true)) + "\n")
 		}
 	}
 	out.WriteString(styDim.Render("type to filter · ↑/↓ move · enter puts the statement on the prompt · esc closes"))
@@ -226,9 +226,9 @@ func renderDoc(doc prims.PrimDoc, color bool) string {
 	fmt.Fprintf(&b, "  %s\n", paintIf(color, styType, doc.Signature))
 	fmt.Fprintf(&b, "  %s\n", doc.Summary)
 	if base := docsBaseURL(); base != "" {
-		fmt.Fprintf(&b, "  %s\n", paintIf(color, styDim, base+"#/primitives#"+doc.DocAnchor))
+		fmt.Fprintf(&b, "  %s\n", paintIf(color, styDim, base+doc.DocRoute()))
 	} else {
-		fmt.Fprintf(&b, "  %s\n", paintIf(color, styDim, "primitives.md#"+doc.DocAnchor+" — `:docs` serves it locally"))
+		fmt.Fprintf(&b, "  %s\n", paintIf(color, styDim, doc.DocRef()+" — `:docs` serves it locally"))
 	}
 	return b.String()
 }

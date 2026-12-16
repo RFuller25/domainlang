@@ -56,7 +56,7 @@ var convertToGraph = &Primitive{
 		// making a second kind of value — see ir.GraphValue for why the
 		// representation stays single.
 		undirected := false
-		if name, ok := args.Ident("Mode"); ok {
+		if name, ok := args.Mode("Undirected", "Directed"); ok {
 			switch name {
 			case "Undirected":
 				undirected = true

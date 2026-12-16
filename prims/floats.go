@@ -21,8 +21,7 @@ import (
 // buildFloatSort is the List<Float> arm of the Sort primitive. It shares the
 // "Sort" Prim so the type-guarded optimizer passes can recognize (and skip)
 // it via In/Out types; Meta records the element kind for codegen.
-func buildFloatSort(op *ast.Operation, pos token.Position) *ir.Node {
-	desc := hasModifier(op, "Descending")
+func buildFloatSort(desc bool, pos token.Position) *ir.Node {
 	order := "Ascending"
 	if desc {
 		order = "Descending"
@@ -56,8 +55,7 @@ func buildFloatSort(op *ast.Operation, pos token.Position) *ir.Node {
 // (alphabetical) and tuples (lexicographic). It shares the "Sort" Prim so the
 // type-guarded optimizer passes recognize it, and records the element kind in
 // Meta so codegen can pick a comparison.
-func buildOrderedSort(op *ast.Operation, in *ir.Type, pos token.Position) *ir.Node {
-	desc := hasModifier(op, "Descending")
+func buildOrderedSort(desc bool, in *ir.Type, pos token.Position) *ir.Node {
 	order := "Ascending"
 	if desc {
 		order = "Descending"

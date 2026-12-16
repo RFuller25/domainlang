@@ -275,38 +275,45 @@ func keyedExtremum(id string, better func(c int) bool) *Primitive {
 					Msg: fmt.Sprintf("%s key lambda must return an ordered type "+
 						"(Int, Float, Text, or a Tuple of them), got %s", id, keyType)}
 			}
-			return &ir.Node{
-				Prim:    id,
-				In:      in,
-				Out:     elem,
-				Display: id,
-				Meta:    map[string]any{"lambda": lam, "key": keyType.String()},
-				Pos:     pos,
-				Eval: func(_ *ir.Context, v ir.Value) (ir.Value, error) {
-					xs, err := ir.AsList(v)
-					if err != nil {
-						return nil, runtimeErr(id, pos, "%v", err)
-					}
-					if len(xs) == 0 {
-						return nil, runtimeErr(id, pos, "%s of an empty list is undefined", id)
-					}
-					best := xs[0]
-					bestKey, err := anyKey(lam, elem, xs[0])
-					if err != nil {
-						return nil, runtimeErr(id, pos, "item 0: %v", err)
-					}
-					for i, x := range xs[1:] {
-						k, err := anyKey(lam, elem, x)
-						if err != nil {
-							return nil, runtimeErr(id, pos, "item %d: %v", i+1, err)
-						}
-						if better(ir.Compare(k, bestKey)) {
-							best, bestKey = x, k
-						}
-					}
-					return best, nil
-				},
-			}, nil
+			return extremumNode(id, id, better, in, elem, lam, keyType, pos), nil
+		},
+	}
+}
+
+// extremumNode is the node for prim ("Min By" or "Max By") over a key lambda;
+// id names it in its display and errors. The Max and Min stages over a
+// non-numeric ordered element are this node with the identity key.
+func extremumNode(prim, id string, better func(int) bool, in, elem *ir.Type, lam *ast.Lambda, keyType *ir.Type, pos token.Position) *ir.Node {
+	return &ir.Node{
+		Prim:    prim,
+		In:      in,
+		Out:     elem,
+		Display: id,
+		Meta:    map[string]any{"lambda": lam, "key": keyType.String(), "label": id},
+		Pos:     pos,
+		Eval: func(_ *ir.Context, v ir.Value) (ir.Value, error) {
+			xs, err := ir.AsList(v)
+			if err != nil {
+				return nil, runtimeErr(id, pos, "%v", err)
+			}
+			if len(xs) == 0 {
+				return nil, runtimeErr(id, pos, "%s of an empty list is undefined", id)
+			}
+			best := xs[0]
+			bestKey, err := anyKey(lam, elem, xs[0])
+			if err != nil {
+				return nil, runtimeErr(id, pos, "item 0: %v", err)
+			}
+			for i, x := range xs[1:] {
+				k, err := anyKey(lam, elem, x)
+				if err != nil {
+					return nil, runtimeErr(id, pos, "item %d: %v", i+1, err)
+				}
+				if better(ir.Compare(k, bestKey)) {
+					best, bestKey = x, k
+				}
+			}
+			return best, nil
 		},
 	}
 }
@@ -366,7 +373,10 @@ var sortBy = &Primitive{
 				Msg: fmt.Sprintf("Sort By key lambda must return an ordered type "+
 					"(Int, Float, Text, or a Tuple of them), got %s", keyType)}
 		}
-		desc := hasModifier(op, "Descending")
+		desc, err := sortDescending(op, args, "Sort By", pos)
+		if err != nil {
+			return nil, err
+		}
 		order := "Ascending"
 		if desc {
 			order = "Descending"

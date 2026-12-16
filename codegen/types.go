@@ -50,6 +50,7 @@ func (g *gen) goType(t *ir.Type) string {
 		node := g.goType(t.Elem)
 		return g.chelper(t.Elem, "dmGraph", declGraph) + "[" + node + "]"
 	case ir.KView:
+		g.helper("dmFail", declFail, "fmt", "os")
 		g.helper("dmView", declView, "strings", "unicode/utf8")
 		return "dmView"
 	default:

@@ -291,7 +291,19 @@ func scopeOf(stmt *ast.Statement, prev *ast.ScopeDecl) (*ast.ScopeDecl, error) {
 // It always advances at least one token unless already at EOF, so the
 // parseProgram loop is guaranteed to make progress.
 func (p *parser) synchronize() {
+	// Start from the blocks still open where the error struck, so an error
+	// inside an indented block skips the rest of that block rather than
+	// resuming at its next line and tripping over its closing DEDENT.
 	depth := 0
+	for _, t := range p.toks[:p.pos] {
+		switch t.Kind {
+		case token.INDENT:
+			depth++
+		case token.DEDENT:
+			depth--
+		}
+	}
+	depth = max(depth, 0)
 	atTopLevel := func() bool {
 		return depth == 0 &&
 			p.cur().Kind != token.INDENT && p.cur().Kind != token.DEDENT && p.cur().Kind != token.NEWLINE

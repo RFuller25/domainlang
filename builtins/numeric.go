@@ -60,7 +60,7 @@ func init() {
 			return int64(0), nil
 		}),
 		int2("gcd", ir.Int(), func(a, b int64) (ir.Value, error) { return gcdInt(a, b), nil }),
-		int2("lcm", ir.Int(), func(a, b int64) (ir.Value, error) { return lcmInt(a, b), nil }),
+		int2("lcm", ir.Int(), func(a, b int64) (ir.Value, error) { return lcmInt(a, b) }),
 		int1("isqrt", ir.Int(), func(n int64) (ir.Value, error) { return isqrtInt(n) }),
 		int1("factorial", ir.Int(), func(n int64) (ir.Value, error) { return factorialInt(n) }),
 		int2("choose", ir.Int(), func(n, k int64) (ir.Value, error) { return chooseInt(n, k) }),

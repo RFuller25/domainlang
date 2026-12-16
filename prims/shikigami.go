@@ -46,6 +46,11 @@ func (r *resolver) resolveShikigamiCall(stmt *ast.Statement, cur *ir.Type) ([]*i
 		return nil, nil, err
 	}
 	body := r.substituteBody(def.Body, env)
+	if r.origins[name].Origin == "prelude" {
+		// The prelude's line numbers mean nothing to the user, so its stages
+		// report runtime errors at the call that ran them.
+		body = atCall(body, stmt.Pos)
+	}
 	binds := r.substituteBinds(def.Binds, env)
 
 	// A declared signature is checked at the boundary, which is the whole point:
@@ -594,4 +599,15 @@ func substExpr(e ast.Expr, env map[string]paramVal, shadowed map[string]bool) as
 	default:
 		return e
 	}
+}
+
+// atCall copies a body with every statement placed at pos.
+func atCall(body []*ast.Statement, pos token.Position) []*ast.Statement {
+	out := make([]*ast.Statement, len(body))
+	for i, s := range body {
+		c := *s
+		c.Pos, c.Block = pos, atCall(s.Block, pos)
+		out[i] = &c
+	}
+	return out
 }

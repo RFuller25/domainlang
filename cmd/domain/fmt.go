@@ -9,7 +9,9 @@ package main
 import (
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -50,7 +52,7 @@ func parseFmtArgs(args []string) (paths []string, opts fmtOptions, err error) {
 // read or does not parse, or when --check found an unformatted file.
 func Fmt(paths []string, opts fmtOptions, stdin io.Reader, stdout, stderr io.Writer) int {
 	code := 0
-	for _, path := range paths {
+	for _, path := range expandDirs(paths) {
 		src, err := readSource(path, stdin)
 		if err != nil {
 			fmt.Fprintf(stderr, "domain: %v\n", err)
@@ -107,6 +109,25 @@ func readSource(path string, stdin io.Reader) (string, error) {
 		return "", err
 	}
 	return string(b), nil
+}
+
+// expandDirs replaces each directory among paths with the .domain files under
+// it, in lexical order, so `fmt` and `tidy` take a folder as gofmt does.
+func expandDirs(paths []string) []string {
+	var out []string
+	for _, p := range paths {
+		if fi, err := os.Stat(p); p == "-" || err != nil || !fi.IsDir() {
+			out = append(out, p)
+			continue
+		}
+		filepath.WalkDir(p, func(path string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && filepath.Ext(path) == ".domain" {
+				out = append(out, path)
+			}
+			return nil
+		})
+	}
+	return out
 }
 
 // name renders a path for messages, spelling stdin rather than "-".

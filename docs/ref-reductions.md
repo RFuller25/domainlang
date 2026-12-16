@@ -2,33 +2,52 @@
 
 One class of the [primitive reference](primitives.md).
 
+Stages that collapse a list into one value: a number, a boolean, an element, a
+text, a map or a set. All are written under `Maximum Technique:`. The channel
+consumers at the end of the page ([Combine](#combine--channel-consumer---u),
+[Difference](#difference--channel-consumer---sett-t-keyable) and
+[Zip](#zip--channel-consumer---lista-b), and Fold with `From:`) read named
+channels instead of the current value.
+
+As on the other pages, a `Set` or `Map` is accepted wherever a list is (a map
+is read as `(key, value)` entries), and a one-parameter `Using:` may be written
+as an indented pipeline.
+
 ## Maximum Technique — reductions
 
 ### Sum — `List<Int> -> Int`
 
-Sum of all elements; `0` for the empty list. Also accepts `List<Float>` and
-then gives a `Float` (added in list order — float addition is not associative,
-so the order is part of the answer).
+```
+Maximum Technique: Sum
+```
+
+| | |
+|---|---|
+| Input | `List<Int>` or `List<Float>` |
+| Output | `Int` or `Float` |
+| Arguments | none |
+
+The total. An empty list sums to `0`, which lets a Sum follow a Filter that may
+match nothing. Integer overflow wraps silently (64-bit two's complement), as in
+Go. Floats are added in list order; float addition is not associative, so the
+order is part of the answer.
+
+Cost: O(n).
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Channeled Energy: Convert To Integers
+Shikigami: Ints
 Maximum Technique: Sum
 Reveal: stdout
 ```
 ```input
-3
-4
-1
-5
+1721
+979
+366
 ```
 ```output
-13
+3066
 ```
-
-Nothing to add is `0` rather than an error, which is what lets a `Sum` sit
-downstream of a `Filter` that may match nothing:
 
 ```domain run
 Cursed Energy: stdin
@@ -51,7 +70,49 @@ Reveal: stdout
 
 ### Sum Each Group — `List<List<Int>> -> List<Int>`
 
-Per-group sums, preserving order.
+```
+Maximum Technique: Sum Each Group
+```
+
+| | |
+|---|---|
+| Input | `List<List<Int>>` |
+| Output | `List<Int>` |
+| Arguments | none |
+
+Any phrase with `Sum` and either `Group` or `Each`. Sums every inner list,
+keeping their order; an empty inner list sums to `0`. It reduces one level, so
+the result is still a list, ready for a Max or Select Top K.
+
+Cost: O(total elements).
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Blocks
+Channeled Energy: Convert Each List to Integers
+Maximum Technique: Sum Each Group
+Maximum Technique: Max
+Reveal: stdout
+```
+```input
+1000
+2000
+3000
+
+4000
+
+5000
+6000
+
+7000
+8000
+9000
+
+10000
+```
+```output
+24000
+```
 
 ```domain run
 Cursed Energy: stdin
@@ -73,71 +134,112 @@ Reveal: stdout
 [6, 30]
 ```
 
-It reduces one level rather than all of them, so the result is still a list —
-which is what a following `Max` or `Select Top K` consumes:
-
-```domain run
-Cursed Energy: stdin
-Cursed Technique: Split Text by "\n\n"
-Cursed Technique: Split Each by "\n"
-Channeled Energy: Convert Each List to Integers
-Maximum Technique: Sum Each Group
-Maximum Technique: Max
-Reveal: stdout
-```
-```input
-1
-2
-
-100
-```
-```output
-100
-```
-
 ### Max / Min / Product — `List<Int> -> Int`
 
-Seeded with the first element; the empty list is a runtime error
-(`"Max of an empty list is undefined"`).
+```
+Maximum Technique: Max
+Maximum Technique: Min
+Maximum Technique: Product
+```
 
-All three also accept `List<Float>` and give a `Float`. `Select Top K`, `Sum By`
-and `Product By` stay `Int`-only: their key lambda must return an `Int`.
+| | |
+|---|---|
+| Input | `List<Int>` or `List<Float>`; Max and Min also take any ordered element |
+| Output | the element type |
+| Arguments | none |
+
+The largest element, the smallest, or the product of all of them. Max and Min
+also take a list of Text, of tuples of ordered values, or of a Lineage with an
+`Order By:` line, and return the first of equal elements, as Max By does. `Maximum` and
+`Minimum` are accepted as the words. (A phrase with `Spanning` or `Cut` names
+the graph stages [Minimum Spanning Tree](ref-expansions.md) and Minimum Cut
+instead.)
+
+All three start from the first element, so unlike Sum none has an answer for
+the empty list; it is a runtime error: `Max of an empty list is undefined`
+(`Min of …`, `Product of …`). Product overflow wraps silently, like Sum.
+
+Select Top K, Sum By and Product By stay `Int`-only.
+
+Cost: O(n).
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by ","
-Channeled Energy: Convert To Integers
+Shikigami: Ints
 Maximum Technique: Max
 Reveal: stdout
 ```
 ```input
-3,9,2,7
+3
+17
+-2
 ```
 ```output
-9
+17
 ```
-
-`Product` is the same reduction with a different operator, and unlike `Sum`
-none of the three has an answer for the empty list — there is no element to
-seed with:
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by ","
-Channeled Energy: Convert To Integers
+Shikigami: Lines
+Cursed Technique: Extract Integers
+Cursed Technique: Map Each
+    Using: (r) -> max(r) - min(r)
+Maximum Technique: Minimum
+Reveal: stdout
+```
+```input
+5 1 9 5
+7 5 3
+2 4 6 8
+```
+```output
+4
+```
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
 Maximum Technique: Product
 Reveal: stdout
 ```
 ```input
-2,3,4
+3
+4
+5
 ```
 ```output
-24
+60
+```
+
+```domain ignore
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Filter
+    Using: (x) -> x > 100
+Maximum Technique: Min
+Reveal: stdout
+```
+```text
+domain: 5:1: Min of an empty list is undefined (in Min)
 ```
 
 ### Count — `List<T> | Set<T> -> Int`
 
-Cardinality.
+```
+Maximum Technique: Count
+```
+
+| | |
+|---|---|
+| Input | `List<T>`, `Set<T>` or `Map<K, V>` |
+| Output | `Int` |
+| Arguments | none |
+
+The number of elements (entries, for a map). Any phrase with `Count` that has
+none of `Matching`, `Cells` or `By`. Over a set it counts the distinct
+elements, which is the shortest way to ask how many different ones there are.
+
+Cost: O(1).
 
 ```domain run
 Cursed Energy: stdin
@@ -154,26 +256,54 @@ three
 3
 ```
 
-Over a `Set<T>` it counts the distinct elements, which is the shortest way to
-ask "how many different ones are there":
-
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by ","
+Cursed Technique: Split Text by ""
 Channeled Energy: Convert To Set
 Maximum Technique: Count
 Reveal: stdout
 ```
 ```input
-a,b,a,c,b
+abcabd
 ```
 ```output
-3
+4
 ```
 
 ### Count Matching — `List<T> × (T -> Bool) -> Int`
 
-How many elements satisfy the predicate.
+```
+Maximum Technique: Count Matching
+    Using: (x) -> <Bool expression>
+```
+
+| | |
+|---|---|
+| Input | `List<T>` (or Set, Map) |
+| Output | `Int` |
+| Arguments | `Using:` (predicate) |
+
+The number of elements for which the predicate is true: Filter followed by
+Count, without building the filtered list. The optimizer fuses a Filter and a
+Count into this stage.
+
+Cost: one call per element.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Lines
+Maximum Technique: Count Matching
+    Using: (l) -> contains(l, "ab")
+Reveal: stdout
+```
+```input
+abc
+xyz
+cab
+```
+```output
+2
+```
 
 ```domain run
 Cursed Energy: stdin
@@ -193,84 +323,139 @@ Reveal: stdout
 2
 ```
 
-It is `Filter` then `Count` in one stage, and the optimizer fuses that pair
-into this — so writing it directly costs nothing and reads as the question
-being asked:
-
-```domain run
-Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Maximum Technique: Count Matching
-    Using: (line) -> startswith(line, "a")
-Reveal: stdout
-```
-```input
-apple
-banana
-avocado
-```
-```output
-2
-```
-
 ### Count Cells — `Grid<T> | Sparse<T> × (T -> Bool) -> Int`
 
+```
+Maximum Technique: Count Cells
+    Using: (cell) -> <Bool expression>
+Maximum Technique: Count Cells
+    Using: (g, r, c) -> <Bool expression>
+```
+
+| | |
+|---|---|
+| Input | `Grid<T>` or `Sparse<T>` |
+| Output | `Int` |
+| Arguments | `Using:` (predicate, one or three parameters) |
+
+Phrase words `Count` and `Cells`. The number of cells for which the predicate
+is true. Like [Map Cells](ref-transforms-grid.md), a three-parameter lambda
+receives `(grid, row, col)` instead of the cell value, for a predicate that
+has to look around the cell it is judging.
+
+Over a `Sparse<T>` only the set cells are counted, and only the one-parameter
+form is accepted: `Count Cells over a Sparse grid takes a 1-parameter lambda
+…; the positional (grid, row, col) form needs dense bounds — Convert To Grid
+first`.
+
+Cost: one call per cell.
+
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
 Channeled Energy: Convert To Grid
 Maximum Technique: Count Cells
     Using: (c) -> c = "#"
 Reveal: stdout
 ```
 ```input
-.#.
-###
+#.#
+.##
 ```
 ```output
 4
 ```
 
-The 3-parameter form binds `(grid, row, col)` instead of the cell value, which
-is what a predicate needs when it has to look around the cell it is judging:
+The three-parameter form counts the low points of a height map, cells lower
+than each of their up to four neighbours. `or` does not evaluate its right side
+when the left is true, so `at` is never called off the grid:
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Channeled Energy: Convert To Grid
+Shikigami: Digit Grid
 Maximum Technique: Count Cells
-    Using: (g, r, c) -> at(g, r, c) = "#" and r = 0
+    Using: (g, r, c) -> (ikke inbounds(g, r - 1, c) or at(g, r - 1, c) > at(g, r, c)) and (ikke inbounds(g, r + 1, c) or at(g, r + 1, c) > at(g, r, c)) and (ikke inbounds(g, r, c - 1) or at(g, r, c - 1) > at(g, r, c)) and (ikke inbounds(g, r, c + 1) or at(g, r, c + 1) > at(g, r, c))
 Reveal: stdout
 ```
 ```input
-.#.
-###
+2199943210
+3987894921
+9856789892
+8767896789
+9899965678
 ```
 ```output
-1
+4
 ```
-
-
-How many cells satisfy the predicate. Like `Map Cells`, a 3-parameter
-lambda binds `(grid, row, col)` instead of the cell value — the form the
-full Day 8 visibility solve uses for line-of-sight reductions
-(`testdata/day8_full.domain`). Over a `Sparse<T>` only the *set* cells are
-counted (1-parameter form only).
 
 ### Select Top K — `List<Int> -> List<Int>` (or `-> Int` with `, Sum`)
 
-```domain
-Maximum Technique: Select Top 3, Sum
+```
+Maximum Technique: Select Top <k>
+Maximum Technique: Select Top <k>, Sum
+Maximum Technique: Select Top
+    Count: <Int or lambda>
 ```
 
-Takes the first K elements of the (already ordered) list, clamped to its
-length; the `, Sum` modifier sums them. Directly after a `Sort`, the
-optimizer fuses the pair into a quickselect — see
-[optimizer.md](optimizer.md).
+| | |
+|---|---|
+| Input | `List<Int>` |
+| Output | `List<Int>`; `Int` with the `, Sum` modifier |
+| Arguments | `k` (phrase integer or `Count:`, at least 0); `, Sum` modifier |
 
-The count is a [measured argument](ref-transforms.md#measured-arguments) (`Count:`), and the
-quickselect survives it: `TopK` takes the count as data, so the fused node
-measures it at run time like any other argument.
+Takes the first `k` elements of the list, in list order. It does not sort, so
+it is normally written after a descending sort. With `, Sum` it returns their
+sum. If `k` exceeds the length, the whole list is taken; `k` of `0` gives `[]`.
+
+The count is a [measured argument](ref-transforms.md#measured-arguments)
+(`Count:`); a negative measured count is a runtime error. Directly after a
+Sort, the optimizer fuses the pair into a quickselect (see
+[optimizer.md](optimizer.md)), and the fused stage still measures `Count:` at
+run time.
+
+Cost: O(k).
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Blocks
+Channeled Energy: Convert Each List to Integers
+Maximum Technique: Sum Each Group
+Domain Expansion: Sort, Descending
+Maximum Technique: Select Top 3, Sum
+Reveal: stdout
+```
+```input
+1000
+2000
+3000
+
+4000
+
+5000
+6000
+
+7000
+8000
+9000
+
+10000
+```
+```output
+45000
+```
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Maximum Technique: Select Top 10
+Reveal: stdout
+```
+```input
+4
+8
+```
+```output
+[4, 8]
+```
 
 ```domain run
 Cursed Energy: stdin
@@ -287,91 +472,89 @@ Reveal: stdout
 [9, 7, 5]
 ```
 
-The `, Sum` modifier turns the list into the one number the puzzle usually
-wants, and this is the pair the optimizer rewrites into a quickselect:
-
-```domain run
-Cursed Energy: stdin
-Cursed Technique: Split Text by ","
-Channeled Energy: Convert To Integers
-Domain Expansion: Sort, Descending
-Maximum Technique: Select Top 3, Sum
-Reveal: stdout
-```
-```input
-5,1,9,3,7
-```
-```output
-21
-```
-
 ### Fold — `List<T> × Seed × (Acc, T -> Acc) -> Acc`
 
-```domain
+```
 Maximum Technique: Fold
-    Seed: 100
-    Using: (acc, x) -> acc * 2 + x
+    Seed: <Int, Text, or lambda over the list>
+    Using: (acc, x) -> <new accumulator>
+    Then: (acc) -> <result>             # optional
 ```
 
-`Seed:` fixes the accumulator type and the lambda must return that same type.
-Written as a literal it is an Int or Text — the two a named argument can
-spell — but it is a [measured argument](ref-transforms.md#measured-arguments), and that is the
-one place measuring *widens* a primitive rather than only moving where its
-value comes from: a measured seed takes its type from the lambda body, so the
-accumulator can be a composite.
+| | |
+|---|---|
+| Input | `List<T>` (or Set, Map) |
+| Output | `A`, the accumulator type; or the `Then:` result type |
+| Arguments | `Seed:` (required); `Using:` (two parameters); `Then:` (optional) |
 
-```domain
-Maximum Technique: Fold
-    Seed: (xs) -> tuple(0, 0)                                  # (sum, count)
-    Using: (acc, x) -> tuple(prow(acc) + x, pcol(acc) + 1)
-```
+A left fold: starting from the seed, calls the lambda with the accumulator and
+each element in turn. The lambda must return the accumulator's type. An empty
+list gives the seed.
 
-Two variations live nearby: [Reduce](#reduce--listt--t-t---t---t) is the same left fold seeded by
-the first element instead, and [Scan](ref-transforms.md#scan--listt--seed--acc-t---acc---listacc) keeps every intermediate
-accumulator rather than only the last (its `Seed:` measures the same way).
+The seed is an `Int` or `Text` literal, or a lambda that receives the list and
+returns the seed. `Seed:` is a
+[measured argument](ref-transforms.md#measured-arguments), and here measuring
+widens the stage: a lambda seed takes its type from its body, so the
+accumulator can be any type, such as a tuple. A missing seed is an error at
+check time: `Fold requires a Seed: (an Int or Text literal, or a lambda over
+the current value)`.
+
+`Then:` is applied once to the final accumulator (to the seed, for an empty
+list), and the stage's result is its value, whose type may differ from the
+accumulator's. It is resolved as the Fold followed by an Apply. It also sees
+the final value of any `Consider` binding the body updated with `:=`.
+
+[Reduce](#reduce--listt--t-t---t---t) is the same left fold seeded by the first
+element, and [Scan](ref-transforms.md#scan--listt--seed--acc-t---acc---listacc)
+keeps every intermediate accumulator. With `From:` naming a channel, Fold reads
+the channel instead; see [Fold From](#fold-from) below.
+
+Cost: one call per element.
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by ","
-Channeled Energy: Convert To Integers
+Shikigami: Ints
 Maximum Technique: Fold
-    Seed: 100
-    Using: (acc, x) -> acc + x
+    Seed: 0
+    Using: (acc, x) -> acc * 10 + x
 Reveal: stdout
 ```
 ```input
-1,2,3
+4
+0
+2
 ```
 ```output
-106
+402
 ```
 
-A measured `Seed:` is how the accumulator becomes a composite — here a running
-`(sum, count)` pair that a literal seed could not have spelled:
+A lambda seed makes the accumulator a tuple, and `Then:` combines its two
+fields at the end:
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by ","
-Channeled Energy: Convert To Integers
+Shikigami: Lines
+Cursed Technique: Match Pattern "{word} {int}"
 Maximum Technique: Fold
     Seed: (xs) -> tuple(0, 0)
-    Using: (acc, x) -> tuple(prow(acc) + x, pcol(acc) + 1)
+    Using: (p, c) -> if item(c, 0) = "forward" then tuple(item(p, 0) + item(c, 1), item(p, 1)) else if item(c, 0) = "down" then tuple(item(p, 0), item(p, 1) + item(c, 1)) else tuple(item(p, 0), item(p, 1) - item(c, 1))
+    Then: (p) -> item(p, 0) * item(p, 1)
 Reveal: stdout
 ```
 ```input
-4,5,6
+forward 5
+down 5
+forward 8
+up 3
+down 8
+forward 2
 ```
 ```output
-[15, 3]
+150
 ```
 
-**`Then:` — one last expression over the finished accumulator.** A fold often
-needs a final step (`depth * distance`) once every element has been seen. `Then:
-(acc) -> expr` is that step: the stage's result is `Then(final accumulator)`
-and its type is the lambda's, so it may differ from the accumulator's. On an
-empty list `Then` applies to the seed. It also reads any `Consider` stage
-binding the body updated with `:=`, at its final value — so a fold whose real
-state lives in bindings can end by combining them:
+The state may also live in `Consider` bindings that the body updates, read
+back by `Then:`:
 
 ```domain run
 Cursed Energy: stdin
@@ -392,44 +575,87 @@ Reveal: stdout
 49
 ```
 
-`Then:` is resolved as the Fold followed by an `Apply` of the lambda, so every
-optimizer pass and the compiler treat it as the two stages it is. It works on
-`Fold` and `Fold From:`; `Reduce` has no seed and keeps its single form.
+#### Fold From
 
-**Fold as a channel consumer.** With `From:` naming one channel, Fold runs
-over the *channel's* list and the **current pipeline value is the seed** —
-how a composite state built upstream threads through a list parsed
-elsewhere (the Day 5 crate simulation folds the stacks through the moves
-channel):
+```
+Maximum Technique: Fold
+    From: <channel>
+    Using: (acc, item) -> <new accumulator>
+    Then: (acc) -> <result>             # optional
+```
 
-```domain
+With `From:` naming exactly one channel, Fold runs over the channel's list and
+the current pipeline value is the seed. A state built in the main pipeline (for
+example parsed crate stacks) can then be driven by a list built in a channel
+(the moves). The lambda must return the accumulator's type; `Then:` works as
+above.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n\n"
+Channel "moves":
+    Cursed Technique: Take Item 1
+    Cursed Technique: Split Text by "\n"
+    Channeled Energy: Convert List to Integers
+Cursed Technique: Take Item 0
+Cursed Technique: Apply
+    Using: (t) -> toint(t)
 Maximum Technique: Fold
     From: moves
-    Using: (stacks, m) -> set(stacks, m.f - 1, drop(item(stacks, m.f - 1), m.n))
+    Using: (pos, step) -> mod(pos + step, 100)
+    Then: (pos) -> pos * 10
+Reveal: stdout
+```
+```input
+50
+
+-68
+-30
+40
+```
+```output
+920
 ```
 
 ### Reduce — `List<T> × (T, T -> T) -> T`
 
-The seedless fold: the first element *is* the starting accumulator, so no
-`Seed:` is needed and none is accepted.
-
-```domain
+```
 Maximum Technique: Reduce
-    Using: (a, b) -> a * 10 + b   # [1,2,3,4] -> 1234
+    Using: (a, b) -> <same type>
 ```
 
-It folds left, like `Fold`, and a one-element list is its own answer (the
-lambda never runs). Because the accumulator is an element, the lambda must
-be `T × T -> T` — and `T` can be anything the pipeline carries, including
-composites a `Seed:` literal cannot spell:
+| | |
+|---|---|
+| Input | `List<T>` (or Set, Map) |
+| Output | `T` |
+| Arguments | `Using:` (two parameters, `T × T → T`) |
 
-```domain
+A fold with no seed: the first element is the starting accumulator, so no
+`Seed:` is needed and none is accepted. It folds left. The lambda must return
+the element type, which may be any type the pipeline carries, including ones a
+`Seed:` literal cannot spell, such as points. A list of one element gives that
+element without calling the lambda. An empty list is a runtime error:
+`Reduce of an empty list is undefined (Fold with a Seed: has an answer for it)`.
+(A phrase with `Sliding` or `Rolling` names
+[Sliding Reduce](ref-expansions.md) instead.)
+
+Cost: `n − 1` calls.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
 Maximum Technique: Reduce
-    Using: (a, b) -> padd(a, b)   # sum a list of points
+    Using: (a, b) -> lcm(a, b)
+Reveal: stdout
 ```
-
-**`Reduce` of an empty list is a runtime error** — there is no accumulator to
-start from. Use `Fold` with a `Seed:` when the empty case needs an answer.
+```input
+4
+6
+10
+```
+```output
+60
+```
 
 ```domain run
 Cursed Energy: stdin
@@ -445,9 +671,6 @@ Reveal: stdout
 ```output
 1234
 ```
-
-Because the accumulator *is* an element, the lambda may work on a type no
-`Seed:` literal could name — a point, for instance:
 
 ```domain run
 Cursed Energy: stdin
@@ -469,42 +692,65 @@ Reveal: stdout
 
 ### Any / All — `List<T> × (T -> Bool) -> Bool`
 
-```domain
+```
 Maximum Technique: Any
-    Using: (x) -> x > 4
+    Using: (x) -> <Bool expression>
 Maximum Technique: All
-    Using: (x) -> x > 0
+    Using: (x) -> <Bool expression>
 ```
 
-Whether some — or every — element satisfies the predicate. **Both stop at the
-element that decides the answer**: `Any` at the first true, `All` at the first
-false. `Count Matching … > 0` computes the same thing but always visits the
-whole list.
+| | |
+|---|---|
+| Input | `List<T>` (or Set, Map) |
+| Output | `Bool` |
+| Arguments | `Using:` (predicate) |
 
-On the empty list each takes the identity of its connective: `Any` is `false`
-(nothing satisfies it), `All` is `true` (nothing violates it).
+Whether the predicate holds for at least one element (Any) or for every
+element (All). Both stop at the element that decides the answer: Any at the
+first true, All at the first false. `Count Matching … > 0` gives the same
+answer but always visits the whole list. On an empty list Any is `false` and
+All is `true`.
 
-Note that `All Pairs` is the [combination generator](ref-expansions.md#all-pairs--combinations-k--listt--mode--lambda---)
-and `All Values > n` is a [Binding Vow](ref-structure.md#simple-domain-channel-shikigami-binding-vow-reveal);
-neither is this reduction.
+`All Pairs` is the
+[combination generator](ref-expansions.md#all-pairs--combinations-k--listt--mode--lambda---)
+and `All Values > n` is a
+[Binding Vow](ref-structure.md#simple-domain-channel-shikigami-binding-vow-reveal);
+neither is this stage.
+
+Cost: up to one call per element.
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by ","
-Channeled Energy: Convert To Integers
-Maximum Technique: Any
-    Using: (x) -> x > 4
+Shikigami: Ints
+Cursed Technique: Pairs
+Maximum Technique: All
+    Using: (p) -> item(p, 0) < item(p, 1)
 Reveal: stdout
 ```
 ```input
-1,2,9,3
+1
+3
+6
+7
 ```
 ```output
 true
 ```
 
-`All` is the other connective, and the empty-list answers follow from that
-rather than from a special case — nothing violates a predicate:
+```domain run
+Cursed Energy: stdin
+Shikigami: Lines
+Maximum Technique: Any
+    Using: (l) -> length(l) > 3
+Reveal: stdout
+```
+```input
+ab
+abc
+```
+```output
+false
+```
 
 ```domain run
 Cursed Energy: stdin
@@ -525,74 +771,122 @@ true
 
 ### Find / Find Index — `List<T> × (T -> Bool) -> T` | `List<T> × (T -> Bool) -> Int`
 
-```domain
+```
 Maximum Technique: Find
-    Using: (r) -> r.n > 3
+    Using: (x) -> <Bool expression>
 Maximum Technique: Find Index
-    Using: (x) -> x > 3        # 0-based, or -1 when absent
+    Using: (x) -> <Bool expression>
 ```
 
-The first element satisfying the predicate, or its position. Both stop there —
-the rest of the list is never touched.
+| | |
+|---|---|
+| Input | `List<T>` (or Set, Map) |
+| Output | Find: `T`; Find Index: `Int` |
+| Arguments | `Using:` (predicate) |
 
-`Find` on no match is a runtime error (there is no element to hand back);
-`Find Index` answers `-1`, the sentinel the expression layer already uses for
-"not there". `Filter` + `Take Item 0` is the long way round, and the optimizer
-[rewrites it into a `Find`](optimizer.md) when the predicate cannot fail.
+Find returns the first element that satisfies the predicate; if none does, it
+is a runtime error: `no element satisfied the Find predicate`. Find Index
+returns the 0-based index of that element, or `-1` if there is none, so it can
+be asked speculatively. Both stop at the first match. (`Find Cells` is the
+grid stage.)
+
+Filter followed by `Take Item 0` is the long way round, and the optimizer
+[rewrites it into a Find](optimizer.md) when the predicate cannot fail.
+
+Cost: up to one call per element.
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by ","
-Channeled Energy: Convert To Integers
+Shikigami: Ints
 Maximum Technique: Find
-    Using: (x) -> x > 3
+    Using: (x) -> x % 7 = 0
 Reveal: stdout
 ```
 ```input
-1,5,2,9
+12
+15
+21
+28
 ```
 ```output
-5
+21
 ```
-
-`Find Index` answers with the position instead, and `-1` rather than an error
-when nothing matches — so it can be asked speculatively:
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by ","
-Channeled Energy: Convert To Integers
+Shikigami: Ints
 Maximum Technique: Find Index
     Using: (x) -> x > 100
 Reveal: stdout
 ```
 ```input
-1,5,2,9
+12
+15
 ```
 ```output
 -1
 ```
 
-### Find Cycle — `List<T> -> (Int, Int)` (T keyable, or a List of keyables)
-
-```domain
-Cursed Technique: Iterate 200
-    Using: (s) -> step(s)
-Maximum Technique: Find Cycle      # -> (first index of the repeat, period)
+```domain ignore
+Cursed Energy: stdin
+Shikigami: Ints
+Maximum Technique: Find
+    Using: (x) -> x > 100
+Reveal: stdout
+```
+```text
+domain: 3:1: no element satisfied the Find predicate (in Find)
 ```
 
-Where a trajectory first repeats, and its period. `Iterate` produces the
-trajectory precisely so a program can ask "have I been here before?", but the
-asking had no primitive — `Find Index` needs a predicate over one element, not
-a seen-set over the prefix. The answer is what turns "run this a billion
-times" into arithmetic.
+### Find Cycle — `List<T> -> (Int, Int)` (T keyable, or a List of keyables)
 
-The elements may themselves be Lists (of Int, Text, or Tuples/Records/Lists of
-them), so a trajectory of `List<Int>` states needs no stringifying to be
-searched. Lists of Floats are not keyable.
+```
+Maximum Technique: Find Cycle
 
-A trajectory with no repeat gives `(-1, 0)` — the sentinel `Find Index`
-already uses — rather than an error, since that is a legitimate result.
+Maximum Technique: Find Cycle
+    Using: (state) -> <next state>
+    Key: (state) -> <keyable>        # optional
+    Limit: <Int>                     # optional
+```
+
+| | |
+|---|---|
+| Input | list form: `List<T>`, `T` keyable; step form: any state `S` |
+| Output | `(Int, Int)`: (start of the cycle, period) |
+| Arguments | step form: `Using:` (step `S → S`), `Key:`, `Limit:` |
+
+Phrase words `Find` and `Cycle`. Where a trajectory first repeats, and its
+period: the answer that turns "run this a billion times" into arithmetic. To
+jump to step N directly, use
+[Fast Forward](ref-expansions.md), which uses the same detection.
+
+List form (no `Using:`): finds the first element that equals an earlier one.
+The result is the index where that value first appeared, and the distance
+between the two occurrences. If no element repeats the result is `(-1, 0)`,
+the sentinel Find Index uses, not an error. The elements may be lists (of Int,
+Text, or tuples, records or lists of them); lists of floats are not keyable.
+`Key:` and `Limit:` are refused in this form: `Find Cycle: Key: and Limit:
+belong to the step form, …`.
+
+Cost: O(steps until the repeat), with every visited state kept.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Maximum Technique: Find Cycle
+Reveal: stdout
+```
+```input
+5
+3
+8
+1
+8
+1
+```
+```output
+[2, 2]
+```
 
 ```domain run
 Cursed Energy: stdin
@@ -609,9 +903,6 @@ Reveal: stdout
 ```output
 [0, 6]
 ```
-
-A trajectory that never repeats answers `(-1, 0)` rather than erroring, since
-"no cycle" is a legitimate result:
 
 ```domain run
 Cursed Energy: stdin
@@ -631,45 +922,36 @@ Reveal: stdout
 
 #### Find Cycle with a step: until the state repeats
 
-```domain
-Maximum Technique: Find Cycle
-    Using: (s) -> step(s)         # the current value is the start state
-    Limit: 1000000                # optional; (-1, 0) if no repeat by then
-    Key: (s) -> key(s)            # optional; compare states by this instead
-```
+With a `Using:` step, the current value is the start state (not a list), and
+the step is applied until a state repeats, with no guessed Iterate count. The
+answer is what `Iterate n` followed by Find Cycle gives for any large enough
+`n`, so the indexing is the same: the start state is not among the states
+counted, and index `i` is the state after `i + 1` steps. `(start, period)`
+means that the state after `start + 1` steps is the first that comes round
+again, every `period` steps.
 
-When the statement has a `Using:` step, the current value is the *start state*
-(not a list): the step is applied until a state repeats, with no guessed
-`Iterate` count. The answer is exactly what `Iterate n` + `Find Cycle` gives
-for any `n` large enough, so the indexing is the same: the start state itself
-is not part of the trajectory, and index `i` is the state after `i + 1` steps.
-`(start, period)` therefore means "the state after `start + 1` steps is the
-first one that comes round again, every `period` steps".
-
-States are compared by value, so they must be keyable (Int, Text, or a
-Tuple/Record of them). For any other state give `Key:`, a lambda from a state
-to something keyable; two states count as the same when their keys are equal.
-`Limit:` (a literal, or a lambda over the start state like any measured
-argument) caps the number of steps; no repeat within it answers `(-1, 0)`. Without
-`Limit:` a step that never repeats is stopped by the same ceiling `Unfold`
-has (one billion steps) and fails with an error.
+States are compared by value, so they must be keyable (Int, Text, or a tuple
+or record of them). For any other state, or to ignore part of it, give `Key:`,
+a lambda from a state to something keyable; two states are the same when their
+keys are equal. `Limit:` (a literal, or a lambda over the start state like any
+measured argument) caps the number of steps, and no repeat within it gives
+`(-1, 0)`. Without `Limit:`, more than 1,000,000,000 steps is an error, the
+same ceiling Unfold has.
 
 ```domain run
 Cursed Energy: stdin
 Cursed Technique: Apply
     Using: (t) -> toint(t)
 Maximum Technique: Find Cycle
-    Using: (x) -> mod(x * 3, 7)
+    Using: (x) -> (x * x + 1) % 255
 Reveal: stdout
 ```
 ```input
-1
+3
 ```
 ```output
-[0, 6]
+[1, 6]
 ```
-
-A step that never repeats, bounded by `Limit:`:
 
 ```domain run
 Cursed Energy: stdin
@@ -687,8 +969,8 @@ Reveal: stdout
 [-1, 0]
 ```
 
-`Key:` for a state that is more than its identity — here the state carries a
-step counter that must not make every state distinct:
+`Key:` for a state that carries a step counter, which would otherwise make
+every state distinct:
 
 ```domain run
 Cursed Energy: stdin
@@ -708,16 +990,58 @@ Reveal: stdout
 
 ### Sum By / Product By — `List<T> × (T -> Int) -> Int`
 
-```domain
+```
 Maximum Technique: Sum By
-    Using: (x) -> x * x
+    Using: (x) -> <Int expression>
+Maximum Technique: Product By
+    Using: (x) -> <Int expression>
 ```
 
-Folds the lambda's Int key over the list without building the mapped list
-first, completing the key-lambda family that already has `Count By`, `Min By`
-and `Max By`. `Map Each` + `Sum` is the two-pass spelling, and the optimizer
-fuses it into exactly this. The empty list gives the identity: `0` for `Sum
-By`, `1` for `Product By`.
+| | |
+|---|---|
+| Input | `List<T>` (or Set, Map) |
+| Output | `Int` |
+| Arguments | `Using:` (one-parameter lambda returning `Int`) |
+
+The sum (or product) of the lambda's value for each element: Map Each followed
+by Sum (or Product) in one stage, without building the mapped list. The
+optimizer fuses that pair into this. An empty list gives `0` for Sum By and
+`1` for Product By. A phrase with `Group` or `Each` is not this stage.
+
+Cost: one call per element.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Lines
+Cursed Technique: Split Each by "x"
+Channeled Energy: Convert Each List to Integers
+Maximum Technique: Sum By
+    Using: (d) -> 2 * (item(d,0)*item(d,1) + item(d,1)*item(d,2) + item(d,0)*item(d,2)) + min(d) * (sum(d) - min(d) - max(d))
+Reveal: stdout
+```
+```input
+2x3x4
+1x1x10
+```
+```output
+101
+```
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Lines
+Maximum Technique: Product By
+    Using: (l) -> length(l)
+Reveal: stdout
+```
+```input
+abc
+de
+fghi
+```
+```output
+24
+```
 
 ```domain run
 Cursed Energy: stdin
@@ -734,114 +1058,103 @@ Reveal: stdout
 14
 ```
 
-The key lambda is where the work goes, so a reduction over text needs no
-mapping stage in front of it:
-
-```domain run
-Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Maximum Technique: Sum By
-    Using: (line) -> length(line)
-Reveal: stdout
-```
-```input
-a
-abc
-ab
-```
-```output
-6
-```
-
 ### Join — `List<Text> -> Text`
 
-```domain
+```
 Maximum Technique: Join
-Maximum Technique: Join with ", "
+Maximum Technique: Join with "<sep>"
+Maximum Technique: Join
+    With: "<sep>"
 ```
 
-Concatenates the elements, with an optional separator.
+| | |
+|---|---|
+| Input | `List<Text>` |
+| Output | `Text` |
+| Arguments | optional separator: a phrase string or `With:` (Text or lambda) |
+
+Any phrase with the word `Join`, under `Maximum Technique:` only. Concatenates
+the elements in order with the separator between them; with no separator they
+are run together. An empty list gives the empty text. Join and Split are
+inverses when they agree on the separator.
+
+Cost: O(total length).
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by ","
+Shikigami: Lines
 Maximum Technique: Join
 Reveal: stdout
 ```
 ```input
-a,b,c
+CM
+Z
+D
 ```
 ```output
-abc
+CMZD
 ```
-
-The separator is an argument, so joining back with one is a single stage —
-`Join` and `Split` are inverses when they agree on it:
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Maximum Technique: Join with ", "
+Cursed Technique: Split Fields
+Domain Expansion: Sort
+Maximum Technique: Join with ","
 Reveal: stdout
 ```
 ```input
-one
-two
-three
+pear apple fig
 ```
 ```output
-one, two, three
+apple,fig,pear
+```
+
+Under another keyword it is not found:
+
+```domain ignore
+Cursed Energy: stdin
+Shikigami: Lines
+Cursed Technique: Join with ","
+Reveal: stdout
+```
+```text
+domain: join_wrong_keyword.domain: 3:1: unknown operation "Join with \",\"" under "Cursed Technique"; known operations: Apply, Chunk, Drop While, …
 ```
 
 ### Group By — `List<T> × (T -> K) -> Map<K, List<T>>` (K keyable, or a List of keyables)
 
-```domain
+```
 Maximum Technique: Group By
-    Using: (n) -> n / 3
+    Using: (x) -> <key>
 ```
 
-Buckets preserve element order; keys appear in first-seen order.
+| | |
+|---|---|
+| Input | `List<T>` (or Set, Map) |
+| Output | `Map<K, List<T>>` |
+| Arguments | `Using:` (key lambda; `K` keyable, or a list of keyables) |
+
+Groups elements by the lambda's key. Keys appear in the order first seen, and
+each group keeps the input order. Every element is kept, which is the
+difference from [Count By](#count-by--listt--t---k---mapk-int-k-keyable-or-a-list-of-keyables).
+A tuple key groups on two things at once; a list key groups, for example,
+anagrams by their sorted letters.
+
+Cost: one call per element.
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Maximum Technique: Group By
-    Using: (w) -> charat(w, 0)
-Reveal: stdout
-```
-```input
-apple
-avocado
-banana
-```
-```output
-{a: [apple, avocado], b: [banana]}
-```
-
-Every element is kept, which is the difference from `Count By` — reach for
-this when the members matter and for `Count By` when only the tally does.
-
-The key is whatever the lambda returns, not a field of the element — here the
-elements are grouped by a property none of them carries:
-
-```domain run
-Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
+Cursed Technique: Split Fields
 Maximum Technique: Group By
     Using: (w) -> length(w)
 Reveal: stdout
 ```
 ```input
-ab
-cd
-xyz
+to be or not to be
 ```
 ```output
-{2: [ab, cd], 3: [xyz]}
+{2: [to, be, or, to, be], 3: [not]}
 ```
-
-A List of keyables is a key too, which is the anagram grouping: sort the
-characters of each word and group on the sorted list.
 
 ```domain run
 Cursed Energy: stdin
@@ -859,9 +1172,6 @@ cab
 ```output
 {[e, i, l, n, s, t]: [listen, silent], [a, b, c]: [abc, cab]}
 ```
-
-Any keyable expression will do, and a tuple is keyable — which is how a
-grouping on two things at once is spelled, with no nested `Group By`:
 
 ```domain run
 Cursed Energy: stdin
@@ -882,13 +1192,35 @@ abc
 
 ### Count By — `List<T> × (T -> K) -> Map<K, Int>` (K keyable, or a List of keyables)
 
-```domain
+```
 Maximum Technique: Count By
-    Using: (n) -> n / 10
+    Using: (x) -> <key>
 ```
 
-Frequency map of the lambda's key, keys in first-seen order. The key may be a
-List of keyables:
+| | |
+|---|---|
+| Input | `List<T>` (or Set, Map) |
+| Output | `Map<K, Int>` |
+| Arguments | `Using:` (key lambda; `K` keyable, or a list of keyables) |
+
+How many elements have each key, in the order each key is first seen: Group By
+followed by taking each group's length, in one stage.
+
+Cost: one call per element.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by ""
+Maximum Technique: Count By
+    Using: (c) -> c
+Reveal: stdout
+```
+```input
+bababc
+```
+```output
+{b: 3, a: 2, c: 1}
+```
 
 ```domain run
 Cursed Energy: stdin
@@ -904,24 +1236,9 @@ tea,eat,ate,tan,nat,bat
 {[a, e, t]: 3, [a, n, t]: 2, [a, b, t]: 1}
 ```
 
-```domain run
-Cursed Energy: stdin
-Cursed Technique: Split Text by ""
-Maximum Technique: Count By
-    Using: (c) -> c
-Reveal: stdout
-```
-```input
-abracadabra
-```
-```output
-{a: 5, b: 2, r: 2, c: 1, d: 1}
-```
-
-The frequency table in one stage, keys in first-seen order.
-
-It is `Group By` followed by mapping each group to its length, fused — and
-the usual way to find the most common thing:
+The most common key, by Max By over the entries. `item(e, 1)` and not
+`last(e)`: an entry is a `(Text, Int)` tuple, and the list builtins do not read
+tuples.
 
 ```domain run
 Cursed Energy: stdin
@@ -942,51 +1259,63 @@ banana
 [a, 2]
 ```
 
-(`item(e, 1)` rather than `last(e)`: an entry is a `(Text, Int)` tuple, and
-the list builtins do not read tuples — the index has to be a literal so the
-result type is knowable.)
-
 ### Min By / Max By — `List<T> × (T -> K) -> T` (K ordered)
 
-```domain
+```
 Maximum Technique: Max By
-    Using: (r) -> r.n
+    Using: (x) -> <key>
+Maximum Technique: Min By
+    Using: (x) -> <key>
 ```
 
-The element whose key is smallest/largest (the first wins ties; the empty
-list is a runtime error).
+| | |
+|---|---|
+| Input | `List<T>` (or Set, Map) |
+| Output | `T`, the element itself |
+| Arguments | `Using:` (key lambda; the key may be `Int`, `Float`, `Text` or a tuple of them) |
 
-`K` is any **ordered** type — Int, Float, Text, or a Tuple of them — exactly
-as [`Sort By`](ref-expansions.md#sort-by--listt--t---k---listt-k-ordered)'s is, and over the
-same ordering: whatever `Min By` picks, a `Sort By` on the same key puts
-first. A tuple key tiebreaks, so "the earliest of the shortest" is one pass:
+The element whose key is largest (or smallest), returned whole, not its key.
+On a tie the first such element wins. The ordering is the one
+[Sort By](ref-expansions.md#sort-by--listt--t---k---listt-k-ordered) uses, so
+whatever Min By picks, a Sort By on the same key puts first. A tuple key
+compares field by field, which gives tie-breaks. An empty list is a runtime
+error: `Max By of an empty list is undefined`.
 
-```domain
-Maximum Technique: Min By
-    Using: (w) -> tuple(length(w), w)
+Cost: one key call per element.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Lines
+Cursed Technique: Match Pattern "{word} {int}"
+Maximum Technique: Max By
+    Using: (r) -> item(r, 1)
+Reveal: stdout
+```
+```input
+ana 7
+bo 9
+cy 9
+```
+```output
+[bo, 9]
 ```
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Maximum Technique: Max By
-    Using: (w) -> length(w)
+Shikigami: Lines
+Maximum Technique: Min By
+    Using: (w) -> tuple(length(w), w)
 Reveal: stdout
 ```
 ```input
-apple
+pear
+fig
 kiwi
-banana
+ash
 ```
 ```output
-banana
+ash
 ```
-
-It answers with the *element*, not the key — which is why it exists beside
-`Max`, which would only have given back the length.
-
-`Min By` is the same reduction the other way, and ties go to the first
-element seen:
 
 ```domain run
 Cursed Energy: stdin
@@ -1007,41 +1336,85 @@ fig
 
 ### Intersect / Union / Difference — `List<List<T>> -> Set<T>` (T keyable, or a List of keyables)
 
-```domain run
-Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Cursed Technique: Split Each by ""
+```
 Maximum Technique: Intersect
-Reveal: stdout
-```
-```input
-abc
-bcd
-```
-```output
-{b, c}
+Maximum Technique: Union
+Maximum Technique: Difference
 ```
 
-`Union` is the other side of the same reduction over a list of lists:
+| | |
+|---|---|
+| Input | `List<List<T>>` (inner lists may also be sets), `T` keyable or a list of keyables |
+| Output | `Set<T>` |
+| Arguments | none |
+
+Set reductions over a list of groups, starting from the first group:
+
+- Intersect: the elements common to every group, in the first group's order.
+- Union: the elements present in any group, in order of first appearance.
+- Difference: the elements of the first group that appear in no later group,
+  in the first group's order.
+
+An empty outer list gives an empty set. With `From:` naming two channels, the
+word `Difference` names the
+[channel consumer](#difference--channel-consumer---sett-t-keyable) instead.
+
+Cost: O(total elements).
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Cursed Technique: Split Each by ""
-Maximum Technique: Union
-Maximum Technique: Count
+Shikigami: Lines
+Cursed Technique: Chunk 3
+Cursed Technique: Map Each
+    Cursed Technique: Split Each by ""
+    Maximum Technique: Intersect
 Reveal: stdout
 ```
 ```input
-abc
-bcd
+vJrwpWtwJgWrhcsFMMfFFhFp
+jqHRNqRjqzjGDLGLrsFMfFZSrLrFZsSL
+PmmdzqPrVvPwwTWBwg
+wMqvLMZHhHMvwLHjbvcjnnSBnvTQFn
+ttgJtRGJQctTZtZT
+CrZsJsPPZsGzwwsLwLmpwMDw
 ```
 ```output
-4
+[{r}, {Z}]
 ```
 
+```domain run
+Cursed Energy: stdin
+Shikigami: Lines
+Cursed Technique: Split Each by ","
+Maximum Technique: Union
+Reveal: stdout
+```
+```input
+a,b
+b,c
+d
+```
+```output
+{a, b, c, d}
+```
 
-The elements may themselves be lists, so the groups are lists of lists of lists:
+```domain run
+Cursed Energy: stdin
+Shikigami: Lines
+Cursed Technique: Split Each by " "
+Maximum Technique: Difference
+Reveal: stdout
+```
+```input
+a b c d e
+b x
+d
+```
+```output
+{a, c, e}
+```
+
+The elements may themselves be lists:
 
 ```domain run
 Cursed Energy: stdin
@@ -1059,52 +1432,65 @@ Reveal: stdout
 {[1, 2], [3, 4]}
 ```
 
-Set reduction over the groups, seeded with the first group. `Intersect`
-keeps the accumulator's element order; `Union` appends left-to-right,
-deduplicated; `Difference` keeps the elements of the first group that appear
-in no later group. The empty input produces the empty set.
-
-`Difference` is also a two-channel consumer — see
-[below](#difference--channel-consumer---sett-t-keyable) for that form.
-
 ### Merge Ranges — `List<(Int, Int)> -> List<(Int, Int)>`
 
-```domain
+```
 Maximum Technique: Merge Ranges
 ```
 
-Accepts `List<(Int, Int)>`, `List<List<Int>>` (two ints per row — the shape
-a positional `"{int}-{int}"` Match Pattern produces), or a list of records
-with exactly two Int fields (the **first declared field** is the low end).
-Emits the same shape back: sorted by low end, with overlapping **or
-adjacent** ranges merged (`[1,4]` and `[5,7]` coalesce to `[1,7]` —
-inclusive integer ranges). An inverted range (`lo > hi`) is a runtime error.
-For `Contains`/`Overlaps` predicates, use plain comparisons in a lambda —
-see the interval idioms in [expressions.md](expressions.md).
+| | |
+|---|---|
+| Input | `List<(Int, Int)>`, `List<List<Int>>` (two per row), or a list of records with two `Int` fields |
+| Output | the same type as the input |
+| Arguments | none |
+
+Treats each element as an inclusive range `low..high` and merges ranges that
+overlap or touch (`3..5` and `6..8` become `3..8`). The result is sorted by low
+end, so its length is how many separate spans the input covers. For a record
+the first declared field is the low end. A range whose low end exceeds its high
+end is a runtime error: `range 1 is inverted: 9 > 4`. For containment and
+overlap tests, use plain comparisons in a lambda; see the interval idioms in
+[expressions.md](expressions.md).
+
+Cost: O(n log n).
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Cursed Technique: Extract Integers
-Cursed Technique: Map Each
-    Using: (xs) -> point(first(xs), last(xs))
+Shikigami: Lines
+Cursed Technique: Match Pattern "{int}-{int}"
 Maximum Technique: Merge Ranges
 Reveal: stdout
 ```
 ```input
-1-3
-2-5
-8-10
+10-14
+3-5
+16-20
+12-18
+6-8
 ```
 ```output
-[[1, 5], [8, 10]]
+[[3, 8], [10, 20]]
 ```
 
-Overlapping and touching ranges collapse; disjoint ones survive, so the length
-of the result is how many separate spans the input really covered.
-
-Counting the surviving spans is the usual question, and it needs no
-post-processing:
+```domain run
+Cursed Energy: stdin
+Shikigami: Lines
+Cursed Technique: Match Pattern "{lo:int}-{hi:int}"
+Maximum Technique: Merge Ranges
+Cursed Technique: Map Each
+    Using: (r) -> r.hi - r.lo + 1
+Maximum Technique: Sum
+Reveal: stdout
+```
+```input
+3-5
+10-14
+16-20
+12-18
+```
+```output
+14
+```
 
 ```domain run
 Cursed Energy: stdin
@@ -1126,56 +1512,88 @@ Reveal: stdout
 3
 ```
 
-### Combine — channel consumer, `-> U`
-
-```domain
-Maximum Technique: Combine
-    From: moves, rows
-    Using: (moves, rows) -> moves + rows
+```domain ignore
+Cursed Energy: stdin
+Shikigami: Lines
+Cursed Technique: Match Pattern "{int}-{int}"
+Maximum Technique: Merge Ranges
+Reveal: stdout
+```
+```text
+domain: 4:1: range 1 is inverted: 9 > 4 (in Merge Ranges)
 ```
 
-Binds each named channel's value to the lambda's parameters (in `From:`
-order) and emits the lambda's result. The main pipeline's current value is
-ignored.
+## Channel consumers
+
+A `Channel "name":` block runs an indented sub-pipeline on the current value and
+stores its result under the name; the current value passes on unchanged (see
+[language.md](language.md)). The stages below read channels. A `From:` argument
+naming channels routes a statement to them before the primitive registry is
+consulted, and the word in the phrase picks the stage:
+
+| Phrase word | Stage | Channels |
+|---|---|---|
+| `Combine` | [Combine](#combine--channel-consumer---u) | one or more |
+| `Zip` (no `Using:`) | [Zip](#zip--channel-consumer---lista-b) | exactly two |
+| `Zip` with `Using:` | Zip With, under [Zip](#zip--channel-consumer---lista-b) | exactly two |
+| `Fold` | [Fold From](#fold-from) | exactly one |
+| `Difference` | [Difference](#difference--channel-consumer---sett-t-keyable) | exactly two |
+
+Any other phrase with `From:` is an error:
+`From: is only supported by Combine, Difference, Fold, and Zip`. A name that is
+not a channel defined above the stage is an error: `unknown channel "x" in From:`.
+
+### Combine — channel consumer, `-> U`
+
+```
+Maximum Technique: Combine
+    From: <channel>, <channel>, ...
+    Using: (a, b, ...) -> <expression>
+```
+
+| | |
+|---|---|
+| Input | ignored (the current value is replaced) |
+| Output | the lambda's result type |
+| Arguments | `From:` (channel names); `Using:` (one parameter per channel, in `From:` order) |
+
+Calls the lambda once with the channels' values and makes its result the
+current value. This is where a program that branched comes back together. The
+number of parameters must equal the number of channels:
+`Combine lambda takes 1 parameter(s) but From: names 2 channel(s) (plus 0
+ambient)`.
+
+Cost: one call.
 
 ```domain run
 Cursed Energy: stdin
 Cursed Technique: Split Text by "\n\n"
-
-Channel "left":
+Channel "squad":
     Cursed Technique: Take Item 0
     Cursed Technique: Split Text by "\n"
-    Channeled Energy: Convert To Integers
-    Maximum Technique: Sum
-
-Channel "right":
+    Maximum Technique: Count
+Channel "score":
     Cursed Technique: Take Item 1
     Cursed Technique: Split Text by "\n"
-    Channeled Energy: Convert To Integers
+    Channeled Energy: Convert List to Integers
     Maximum Technique: Sum
-
 Maximum Technique: Combine
-    From: left, right
-    Using: (l, r) -> l * r
+    From: squad, score
+    Using: (squad, score) -> squad * 1000 + score
 Reveal: stdout
 ```
 ```input
-1
-2
+ana
+bo
+cy
 
-10
-20
+90
+110
+75
 ```
 ```output
-90
+3275
 ```
-
-Because the main pipeline's value is ignored, `Combine` is where a program
-that branched comes back together — the two channels above both read the same
-upstream split.
-
-Any number of channels may be named, and the lambda takes one parameter each,
-in `From:` order:
 
 ```domain run
 Cursed Energy: stdin
@@ -1202,16 +1620,45 @@ Reveal: stdout
 4
 ```
 
-
 ### Difference — channel consumer, `-> Set<T>` (T keyable)
 
-```domain
+```
 Maximum Technique: Difference
-    From: one, two
+    From: <a>, <b>
 ```
 
-Exactly two channels, each a Set or List with matching element types; emits
-the elements of the first not present in the second, in the first's order.
+| | |
+|---|---|
+| Input | ignored |
+| Output | `Set<T>` |
+| Arguments | `From:` (exactly two channels, each a `Set<T>` or `List<T>` of the same element type) |
+
+The elements of the first channel that are not in the second, as a set in the
+first channel's order. Without `From:` the word names the
+[list-of-groups stage](#intersect--union--difference--listlistt---sett-t-keyable-or-a-list-of-keyables).
+
+Cost: O(n + m).
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Lines
+Channel "all":
+    Cursed Technique: Take Item 0
+    Cursed Technique: Split Fields
+Channel "seen":
+    Cursed Technique: Take Item 1
+    Cursed Technique: Split Fields
+Maximum Technique: Difference
+    From: all, seen
+Reveal: stdout
+```
+```input
+a b c d e
+d b
+```
+```output
+{a, c, e}
+```
 
 ```domain run
 Cursed Energy: stdin
@@ -1238,84 +1685,86 @@ b
 {a, c}
 ```
 
-
-**Standalone form** (no `From:`): `List<List<T>> -> Set<T>` — the first
-group's elements not present in any later group, in the first group's
-order; the empty input produces the empty set.
-
-Without `From:` it reduces a list of lists instead, which needs no channels
-at all:
-
-```domain run
-Cursed Energy: stdin
-Cursed Technique: Split Text by "\n"
-Cursed Technique: Split Each by ""
-Maximum Technique: Difference
-Reveal: stdout
-```
-```input
-abcd
-bd
-```
-```output
-{a, c}
-```
-
 ### Zip — channel consumer, `-> List<(A, B)>`
 
-```domain
+```
 Maximum Technique: Zip
-    From: xs, ys
+    From: <a>, <b>
+Maximum Technique: Zip
+    From: <a>, <b>
+    Using: (x, y) -> <expression>
 ```
 
-Pairs two channel lists element-wise, truncated to the shorter one. Over
-two Int lists the pairs are points (`prow`/`pcol` read them). The main
-pipeline's current value is ignored, like Combine.
+| | |
+|---|---|
+| Input | ignored (the current value is replaced) |
+| Output | `List<(A, B)>`; with `Using:`, `List<U>` |
+| Arguments | `From:` (exactly two channels, each holding a list); `Using:` (optional, two parameters) |
 
-**Zip With.** Adding a two-parameter `Using:` lambda combines the channels
-directly instead of handing back tuples for a following `Map Each` to take
-apart — one pass, and no intermediate tuple list:
+Pairs the two lists element by element. The result is as long as the shorter
+list; extra elements of the longer one are dropped, not an error. Over two Int
+lists the pairs are points (`prow`/`pcol` read them).
 
-```domain
-Maximum Technique: Zip
-    From: xs, ys
-    Using: (x, y) -> x * y      # -> List<Int>, not List<(Int, Int)>
-```
+Zip With: with a two-parameter `Using:`, each pair is combined by the lambda in
+the same pass, and no list of tuples is built. The optimizer turns a Zip
+followed by a Map Each into this.
 
-The lambda must take one parameter per channel. Writing the naive `Zip` +
-`Map Each` pair is fine too: the optimizer fuses it into the same single
-pass.
+Cost: O(min(n, m)); with `Using:`, one call per pair.
 
 ```domain run
 Cursed Energy: stdin
-Cursed Technique: Split Text by "\n\n"
-
-Channel "names":
+Shikigami: Lines
+Cursed Technique: Split Fields
+Channeled Energy: Convert Each List to Integers
+Cursed Technique: Transpose
+Channel "left":
     Cursed Technique: Take Item 0
-    Cursed Technique: Split Text by "\n"
-
-Channel "scores":
+    Domain Expansion: Sort
+Channel "right":
     Cursed Technique: Take Item 1
-    Cursed Technique: Split Text by "\n"
-    Channeled Energy: Convert To Integers
-
+    Domain Expansion: Sort
 Maximum Technique: Zip
-    From: names, scores
+    From: left, right
 Reveal: stdout
 ```
 ```input
-ann
-bob
-
-10
-20
+3   4
+4   3
+2   5
 ```
 ```output
-[[ann, 10], [bob, 20]]
+[[2, 3], [3, 4], [4, 5]]
 ```
 
-It truncates to the shorter of the two, so a mismatched pair loses its tail
-rather than erroring:
+```domain run
+Cursed Energy: stdin
+Shikigami: Lines
+Cursed Technique: Split Fields
+Channeled Energy: Convert Each List to Integers
+Cursed Technique: Transpose
+Channel "left":
+    Cursed Technique: Take Item 0
+    Domain Expansion: Sort
+Channel "right":
+    Cursed Technique: Take Item 1
+    Domain Expansion: Sort
+Maximum Technique: Zip
+    From: left, right
+    Using: (a, b) -> abs(a - b)
+Maximum Technique: Sum
+Reveal: stdout
+```
+```input
+3   4
+4   3
+2   5
+1   3
+3   9
+3   3
+```
+```output
+11
+```
 
 ```domain run
 Cursed Energy: stdin
@@ -1345,5 +1794,3 @@ z
 ```output
 2
 ```
-
----

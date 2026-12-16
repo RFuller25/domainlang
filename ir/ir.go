@@ -456,15 +456,11 @@ func pathAncestor(a, b string) bool {
 	return strings.HasPrefix(b, a+".")
 }
 
-// ListKeyable reports whether t can be a *transient* key — the hash key a
-// primitive builds internally to recognise a value it has already seen: Int,
-// Text, and Lists, Tuples and Records built from them to any depth. Find
-// Cycle, Unique and the Explore family accept these. Map keys and Set elements
-// are narrower (no Lists): those are values the program holds and renders, and
-// the compiled collections index by a Go map key, which a slice cannot be (the
-// compiler hashes a list through an injective byte encoding wherever the key
-// stays inside the primitive — codegen/keyfn.go — and has no representation
-// for a list that has to be handed back out of a collection).
+// ListKeyable reports whether t can be a key: Int, Text, and Lists, Tuples
+// and Records built from them to any depth. Map keys, Set elements, Find
+// Cycle, Unique and the Explore family all accept these. A Go slice cannot be
+// a Go map key, so the compiler hashes a list through an injective byte
+// encoding (codegen/keyfn.go).
 //
 // Float stays out, so does List<Float>. The runtime side is KeyOf; its
 // encoding length-prefixes every list, so [1,2] and [[1,2]] and (1,2) cannot

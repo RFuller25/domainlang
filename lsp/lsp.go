@@ -8,8 +8,9 @@
 // hover (primitive documentation from the shared prims catalog, plus the
 // pipeline value type flowing through a statement), completion (themed
 // keywords, a keyword's primitives, argument labels, and Mode: values),
-// definition (Shikigami calls jump to their definition), and a code action
-// that applies every confident fix at once.
+// definition (Shikigami calls jump to their definition), inlay hints (the
+// type flowing out of each statement), and a code action that applies every
+// confident fix at once.
 package lsp
 
 import (
@@ -377,7 +378,7 @@ func (s *Server) hover(params json.RawMessage) any {
 		if ins.TypeStep != "" {
 			fmt.Fprintf(&b, "\n\n```\n%s\n```", ins.TypeStep)
 		}
-		fmt.Fprintf(&b, "\n\n_primitives.md#%s_", ins.DocAnchor)
+		fmt.Fprintf(&b, "\n\n_%s_", ins.DocAnchor)
 	case ins.DocAnchor == "" && ins.Signature != "":
 		// A Shikigami definition header.
 		fmt.Fprintf(&b, "```\n%s : %s — %s\n```", ins.Title, ins.Signature, ins.Summary)

@@ -203,7 +203,7 @@ func (m devModel) inspectAtCursor() (devInspect, bool) {
 		out = append(out, "", ins.Summary)
 	}
 	if ins.DocAnchor != "" {
-		out = append(out, "", styDim.Render("primitives.md#"+ins.DocAnchor))
+		out = append(out, "", styDim.Render(ins.DocAnchor))
 	}
 	return devInspect{lines: out}, true
 }

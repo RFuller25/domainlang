@@ -7,7 +7,7 @@ package runner
 //
 // **Peak RSS** comes from the kernel, via wait4's rusage. It needs no
 // cooperation from the child, so it works for a compiled Domain binary, for
-// `domain run`, and for the Python or Go program `battle` races against. It
+// `domain run`, and for a program in another language raced against one. It
 // is the headline figure.
 //
 // **Bytes allocated, allocation count and GC cycles** come from the Go

@@ -91,7 +91,9 @@ func (c *oracleCase) judge() {
 	c.Groups = make([]int, len(c.Results))
 	ran, distinct := 0, 0
 	for i := range c.Results {
-		if c.Results[i].Err != nil {
+		// A cell that ran out of time has no answer to compare: it is slow,
+		// not wrong, and two that both timed out do not agree on anything.
+		if c.Results[i].Err != nil || c.Results[i].Timeout {
 			c.Groups[i] = -1
 			continue
 		}
@@ -250,8 +252,12 @@ func (r *oracleReport) writeTable(w io.Writer) {
 			fmt.Fprintln(w)
 		}
 		fmt.Fprintf(w, "%s · input: %s\n\n", r.Program, c.Input)
-		fmt.Fprintf(w, "  %-22s %-10s %s\n", "cell", "outcome", "output")
-		fmt.Fprintf(w, "  %s\n", strings.Repeat("─", 58))
+		wid := 22
+		for j := range c.Results {
+			wid = max(wid, len(c.Results[j].Config.Label()))
+		}
+		fmt.Fprintf(w, "  %-*s %-10s %s\n", wid, "cell", "outcome", "output")
+		fmt.Fprintf(w, "  %s\n", strings.Repeat("─", wid+36))
 		names := groupNames(c.Groups)
 		for j := range c.Results {
 			res := &c.Results[j]
@@ -270,19 +276,23 @@ func (r *oracleReport) writeTable(w io.Writer) {
 			if c.Verdict == "disagree" && c.Groups[j] >= 0 {
 				group = names[c.Groups[j]]
 			}
-			fmt.Fprintf(w, "  %-22s %-10s %s %s\n", res.Config.Label(), status, group, truncateVis(output, 60))
+			fmt.Fprintf(w, "  %-*s %-10s %s %s\n", wid, res.Config.Label(), status, group, truncateVis(output, 60))
 		}
 		fmt.Fprintln(w)
 
 		switch c.Verdict {
 		case "agree":
+			cells := fmt.Sprintf("all %d cells agree", countRan(c))
+			if n := countRan(c); n < len(c.Results) {
+				cells = fmt.Sprintf("the %d cells that finished agree", n)
+			}
 			if c.Results[firstRan(c)].Failed() {
-				fmt.Fprintf(w, "  ✓ all %d cells agree — the program fails the same way in each\n", countRan(c))
+				fmt.Fprintf(w, "  ✓ %s — the program fails the same way in each\n", cells)
 			} else {
-				fmt.Fprintf(w, "  ✓ all %d cells agree on the output\n", countRan(c))
+				fmt.Fprintf(w, "  ✓ %s on the output\n", cells)
 			}
 		case "unchecked":
-			fmt.Fprintf(w, "  ✗ fewer than two cells ran, so nothing was cross-checked\n")
+			fmt.Fprintf(w, "  ✗ fewer than two cells finished, so nothing was cross-checked\n")
 		case "disagree":
 			fmt.Fprintf(w, "  ✗ COMPILER BUG: the cells do not agree\n")
 			for _, line := range blameText(c.Blame) {

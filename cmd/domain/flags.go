@@ -45,14 +45,17 @@ func (f *flagSet) bool(names string, p *bool, v bool) {
 	}
 }
 
-// val registers a valued flag. A name spelled "--x" takes its value from the
-// next argument; one spelled "--x=" takes `--x=value`. Say both to accept both.
+// val registers a valued flag. A long name "--x" takes its value from the next
+// argument or as `--x=value`; a name spelled "--x=" takes only the latter.
 func (f *flagSet) val(names, miss string, fn func(string) error) {
 	for _, n := range strings.Fields(names) {
 		if n, ok := strings.CutSuffix(n, "="); ok {
 			f.eqs[n] = valFlag{miss, fn}
-		} else {
-			f.vals[n] = valFlag{miss, fn}
+			continue
+		}
+		f.vals[n] = valFlag{miss, fn}
+		if strings.HasPrefix(n, "--") {
+			f.eqs[n] = valFlag{miss, fn}
 		}
 	}
 }

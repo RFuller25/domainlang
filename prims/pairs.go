@@ -61,7 +61,7 @@ func buildCombinations(prim string, k int, args ArgSet, in *ir.Type, pos token.P
 	}
 	elem := in.Elem
 
-	mode, _ := args.Ident("Mode")
+	mode, _ := args.Mode("Filter", "Count", "First", "Any", "All", "Map")
 	if mode == "" {
 		mode = "Filter"
 	}

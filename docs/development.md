@@ -20,12 +20,23 @@ one you write it in.
 | `--aoc YEAR/DAY` | fetch that Advent of Code day as the editor opens ([below](#advent-of-code)) |
 
 A file that does not exist yet is not an error — it is a new program under that
-name, and nothing is written until you save. A bare invocation opens the file
+name, and nothing is written until you save. A file that exists but cannot be read is an
+error (`domain: reading FILE: …`, exit 1). A bare invocation opens the file
 browser rather than an empty buffer: unlike [the REPL](tooling.md), where the
 session *is* the program being built, this edits a file and the first question
 it has is which one.
 
-The command needs a terminal and says so rather than failing obscurely. Every
+`--input` also takes `--input=FILE`, and `--aoc` takes `--aoc=VALUE`. The
+value of `--aoc` is a year and a day separated by a space, `/`, `-`, `.`, `:`
+or a tab (`2023/7`, `2023-07`, `2023 day 7`: the word `day` is ignored), or a
+lone number, which is a day of the most recent event. It is checked before the
+editor opens: a bad one is `--aoc VALUE: REASON`, a missing one
+`--aoc needs a year and a day, like --aoc 2023/7`. Any other flag is
+`unknown flag "…" (development accepts --input and --aoc)`, and a second file
+`unexpected extra argument "…"`.
+
+The command needs a terminal and says so rather than failing obscurely
+(`domain: expansion: development needs a terminal (it is an editor)`, exit 2). Every
 other command in the family has something to say without a screen —
 `visualize` prints its trace, the REPL reads a script — and an editor does not.
 
@@ -72,6 +83,10 @@ behave as you expect. `ctrl+g` lists every binding, including those.
 and is the clipboard key the rest of the time. Leaving is `ctrl+q` alone, so a
 buffer cannot be abandoned by the reflex that copies.
 
+A few bindings have a second key that the key list does not show:
+`ctrl+shift+s` saves as, like `alt+s`; `ctrl+shift+z` redoes, like `ctrl+y`;
+and `f1` opens the key list, like `ctrl+g`.
+
 ### Files
 
 | Key | |
@@ -106,9 +121,9 @@ step whatever the timing.
 |---|---|
 | `tab` | complete a keyword, primitive, argument label or path |
 | `alt+k` | inspect the name under the cursor, or what is on this line |
-| `alt+a` / `alt+A` | apply the fix for this line, or go to the writes a perf hint is about / every confident fix |
+| `alt+a` / `alt+shift+a` | apply the fix for this line, or go to the writes a perf hint is about / every confident fix |
 | `ctrl+]` / `ctrl+[` | go to the definition of the name under the cursor, or to a Shikigami definition, following imports / come back |
-| `alt+z` / `alt+Z` | fold or unfold the block here / unfold everything |
+| `alt+z` / `alt+shift+z` | fold or unfold the block here / unfold everything |
 | `alt+d` | browse the primitive catalog |
 | `alt+f` | format the program |
 | `alt+o` | tidy without saving |
@@ -126,7 +141,7 @@ same name to where it is declared. Both are the language server's own answers
 cannot disagree about where a name comes from.
 
 **Fixes.** A diagnostic that carries a confident repair can apply it: `alt+a`
-on the line, `alt+A` for every one in the program — the same repairs
+on the line, `alt+shift+a` for every one in the program — the same repairs
 `domain expansion: fix` makes, and it refuses when the program has been typed
 since it was checked, because a fix is a byte range and a byte range against
 different text edits the wrong characters.
@@ -262,7 +277,475 @@ one people keep the keyword on. The same goes for the case of phrase words:
 `while` beside `While` becomes whichever the file uses more.
 
 **The formatter runs last**, as `alt+f` would: indentation, spacing, trailing
-whitespace, the final newline.
+whitespace, the final newline (the rules are under
+[`domain fmt`](cli.md#domain-fmt)).
+
+### Each rewrite, and what `domain tidy` reports
+
+`domain tidy` ([cli.md](cli.md#domain-tidy)) applies the same rewrites to a
+file, and says on stderr what each did. They run in this order:
+`destructure`, `cases`, `globals`, `parts`, `keywords`, `case`, then the
+formatter, reported as `formatted` when it changed anything. The two spelling
+rewrites (`keywords` and `case`) must also leave the program's fingerprint
+exactly as it was. Each example below is the program before tidying, its input
+and output, and what `domain tidy` printed; the tidied program prints the same
+output.
+
+#### destructure
+
+**What it does.** A lambda parameter that is a tuple, read only through
+`item(p, 0)`, `item(p, 1)`, … where each field has a name elsewhere (a
+`consider NAME as item(p, k) in`), becomes a tuple pattern `(a, b)` and the
+reads use the names. Printed as `destructured N tuple parameter(s)`.
+
+**Declines** when the parameter is used whole, rebound or assigned; when a
+field has no name or the names would clash; and (for a pair-type key) it does
+not borrow names across top-level statements.
+
+**Note.** When a tuple parameter is still read with `item()` and no name is
+available: `N tuple parameter is still indexed with item(): name a field once with `consider NAME as item(p, k) in` and the pattern follows`.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Enumerate
+Maximum Technique: Fold
+    Seed: 0
+    Using: (acc, p) -> consider i as item(p, 0) in consider x as item(p, 1) in acc + i * x
+Reveal: stdout
+```
+```input
+0
+3
+0
+1
+-3
+```
+```output
+-6
+```
+```text
+$ domain tidy destructure.domain
+destructure.domain: destructured 1 tuple parameter
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Enumerate
+Maximum Technique: Fold
+    Seed: 0
+    Using: (acc, (i, x)) -> acc + i * x
+Reveal: stdout
+```
+
+The note case:
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Apply
+    Using: (js) -> tuple(js, 0, 7)
+Cursed Technique: Apply
+    Using: (st) -> item(st, 2) + length(item(st, 0))
+Reveal: stdout
+```
+```input
+0
+3
+0
+1
+-3
+```
+```output
+12
+```
+```text
+$ domain tidy unnamed.domain
+unnamed.domain: note: 1 tuple parameter is still indexed with item(): name a field once with `consider NAME as item(p, k) in` and the pattern follows
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Apply
+    Using: (js) -> tuple(js, 0, 7)
+Cursed Technique: Apply
+    Using: (st) -> item(st, 2) + length(item(st, 0))
+Reveal: stdout
+```
+
+#### cases
+
+**What it does.** A `Match Pattern` whose `Case` lines differ in only one
+word, which is the tag, is merged into one `Using:` template with a typed
+hole for that word. Printed as `merged the Case lines of N Match Pattern(s)`.
+
+**Declines** under `Mode: Try` (only `Each` and `One` are merged); when a
+`Using:` is already present; when the differing word is not the tag; when a
+line carries a comment; and when a template contains risky pieces (`text}`,
+`text+`, `[?`, `)+`, `{~}`).
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Match Pattern
+    Mode: Each
+    Case: inc "{r:word} inc {n:int} if {c:word}"
+    Case: dec "{r:word} dec {n:int} if {c:word}"
+Cursed Technique: Map Each
+    Using: (x) -> if x.kind = "inc" then x.n else 0 - x.n
+Maximum Technique: Sum
+Reveal: stdout
+```
+```input
+a inc 5 if b
+c dec 2 if a
+b inc 10 if c
+```
+```output
+13
+```
+```text
+$ domain tidy cases.domain
+cases.domain: merged the Case lines of 1 Match Pattern
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Match Pattern
+    Mode: Each
+    Using: "{r:word} {kind:word} {n:int} if {c:word}"
+Cursed Technique: Map Each
+    Using: (x) -> if x.kind = "inc" then x.n else 0 - x.n
+Maximum Technique: Sum
+Reveal: stdout
+```
+
+#### globals
+
+**What it does.** A `Cursed Object` declared once and set once with
+`Cursed Tool` at the top level, and not read in between, becomes a single
+declaration at the point of assignment. Readers of a global that is never
+written after declaration keep their optimizer rewrites. Printed as
+`made N late-set global(s) a constant`.
+
+**Declines** when the name is declared or assigned more than once, not at top
+level, read between declaration and assignment, read in a Shikigami, assigned
+with `:=`, when a line carries a comment, or when the line spans several
+lines.
+
+**Note.** For a global that stays written after its declaration:
+`N global is written after being declared (NAMES): every stage reading one loses its optimizer rewrites — carry the value in the loop's own state if you can`.
+
+```domain run
+Cursed Energy: stdin
+Cursed Object: n As 0
+Shikigami: Ints
+Cursed Tool: n Of Count
+Cursed Technique: Map Each
+    Using: (x) -> x + n
+Maximum Technique: Sum
+Reveal: stdout
+```
+```input
+0
+3
+0
+1
+-3
+```
+```output
+26
+```
+```text
+$ domain tidy globals.domain
+globals.domain: made 1 late-set global a constant
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Object: n Of Count
+Cursed Technique: Map Each
+    Using: (x) -> x + n
+Maximum Technique: Sum
+Reveal: stdout
+```
+
+The note case:
+
+```domain run
+Cursed Energy: stdin
+Cursed Object: n As 10
+Shikigami: Ints
+Cursed Technique: Map Each
+    Using: (x) -> x + n
+Cursed Tool: n Of Count
+Cursed Technique: Map Each
+    Using: (x) -> x + n
+Maximum Technique: Sum
+Reveal: stdout
+```
+```input
+0
+3
+0
+1
+-3
+```
+```output
+76
+```
+```text
+$ domain tidy globals_note.domain
+globals_note.domain: note: 1 global is written after being declared (n): every stage reading one loses its optimizer rewrites — carry the value in the loop's own state if you can
+Cursed Energy: stdin
+Cursed Object: n As 10
+Shikigami: Ints
+Cursed Technique: Map Each
+    Using: (x) -> x + n
+Cursed Tool: n Of Count
+Cursed Technique: Map Each
+    Using: (x) -> x + n
+Maximum Technique: Sum
+Reveal: stdout
+```
+
+#### parts
+
+**What it does.** Statements that open every `Part` identically are moved
+above the Parts, so they run once. Printed as
+`moved N shared statement(s) above the Parts`.
+
+**Declines** with fewer than two Parts, or when something other than a Part
+follows the first Part; for a statement that prints, or that draws randomness
+(`random`, `randomf`, `pick`); and when a comment in the copies would be lost.
+Every Part keeps at least one statement.
+
+**Note.** When a comment blocks it:
+`the Parts share their first N statement(s), but line L carries a comment that moving them would lose`.
+
+```domain run
+Cursed Energy: stdin
+
+Part "1":
+    Shikigami: Ints
+    Cursed Technique: Map Each
+        Using: (x) -> x * 2
+    Maximum Technique: Sum
+    Reveal: stdout
+
+Part "2":
+    Shikigami: Ints
+    Cursed Technique: Map Each
+        Using: (x) -> x * 2
+    Maximum Technique: Max
+    Reveal: stdout
+```
+```input
+0
+3
+0
+1
+-3
+```
+```output
+Part 1: 2
+Part 2: 6
+```
+```text
+$ domain tidy parts.domain
+parts.domain: moved 2 shared statements above the Parts
+Cursed Energy: stdin
+
+Shikigami: Ints
+Cursed Technique: Map Each
+    Using: (x) -> x * 2
+
+Part "1":
+    Maximum Technique: Sum
+    Reveal: stdout
+
+Part "2":
+    Maximum Technique: Max
+    Reveal: stdout
+```
+
+The note case:
+
+```domain run
+Cursed Energy: stdin
+Part "1":
+    Shikigami: Ints
+    Maximum Technique: Sum
+    Reveal: stdout
+Part "2":
+    # numbers again
+    Shikigami: Ints
+    Maximum Technique: Max
+    Reveal: stdout
+```
+```input
+0
+3
+0
+1
+-3
+```
+```output
+Part 1: 1
+Part 2: 3
+```
+```text
+$ domain tidy parts_note.domain
+parts_note.domain: note: the Parts share their first 1 statement, but line 7 carries a comment that moving them would lose
+Cursed Energy: stdin
+Part "1":
+    Shikigami: Ints
+    Maximum Technique: Sum
+    Reveal: stdout
+Part "2":
+    # numbers again
+    Shikigami: Ints
+    Maximum Technique: Max
+    Reveal: stdout
+```
+
+#### keywords
+
+**What it does.** Makes the file use one style for the optional keywords:
+either written everywhere or dropped everywhere. The optional keywords counted
+are `Cursed Technique`, `Channeled Energy`, `Maximum Technique`,
+`Domain Expansion`, `Reverse Cursed Technique`, `Simple Domain`, `Shikigami`,
+`Binding Vow` and `Reveal` (`Cursed Energy` is not counted). The majority wins;
+a tie writes the keyword. If dropping a keyword would change the program's
+fingerprint, the keyword is written instead. Printed as
+`wrote N missing keyword(s)` or `dropped N keyword(s) to match the file`.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Map Each
+    Using: (x) -> x * 2
+Maximum Technique: Sum
+Reveal: stdout
+```
+```input
+0
+3
+0
+1
+-3
+```
+```output
+2
+```
+```text
+$ domain tidy kw_write.domain
+kw_write.domain: wrote 1 missing keyword
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Map Each
+    Using: (x) -> x * 2
+Maximum Technique: Sum
+Reveal: stdout
+```
+
+```domain run
+stdin
+Ints
+Map Each
+    Using: (x) -> x * 2
+Maximum Technique: Sum
+stdout
+```
+```input
+0
+3
+0
+1
+-3
+```
+```output
+2
+```
+```text
+$ domain tidy kw_drop.domain
+kw_drop.domain: dropped 1 keyword to match the file
+stdin
+Ints
+Map Each
+    Using: (x) -> x * 2
+Sum
+stdout
+```
+
+#### case
+
+**What it does.** Makes each word of an operation phrase use the case most of
+the file uses for it (a tie goes to the capital). Connective words and `For`
+loop variable names are ignored. Printed as
+`matched the case of N phrase word(s)`.
+
+```domain run
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Apply
+    Using: (xs) -> sum(xs)
+Simple Domain: while
+    Using: (v) -> v > 100
+    Cursed Technique: apply
+        Using: (v) -> v / 2
+Simple Domain: While
+    Using: (v) -> v > 100
+    Cursed Technique: Apply
+        Using: (v) -> v / 2
+Reveal: stdout
+```
+```input
+400
+400
+```
+```output
+100
+```
+```text
+$ domain tidy phrase.domain
+phrase.domain: matched the case of 2 phrase words
+Cursed Energy: stdin
+Shikigami: Ints
+Cursed Technique: Apply
+    Using: (xs) -> sum(xs)
+Simple Domain: While
+    Using: (v) -> v > 100
+    Cursed Technique: Apply
+        Using: (v) -> v / 2
+Simple Domain: While
+    Using: (v) -> v > 100
+    Cursed Technique: Apply
+        Using: (v) -> v / 2
+Reveal: stdout
+```
+
+#### formatted
+
+After the rewrites, tidy runs the formatter. When that changed anything,
+`formatted` is reported.
+
+```domain run
+Cursed Energy: stdin   
+Shikigami: Ints
+Maximum Technique: Sum
+Reveal:   stdout
+```
+```input
+0
+3
+0
+1
+-3
+```
+```output
+1
+```
+```text
+$ domain tidy fmtonly.domain
+fmtonly.domain: formatted
+Cursed Energy: stdin
+Shikigami: Ints
+Maximum Technique: Sum
+Reveal: stdout
+```
 
 ### What it does not, and why
 
@@ -673,6 +1156,10 @@ The same guidelines are the reason for the shape of the rest of it:
   earlier is refused here, with the time it opens, rather than at the server.
 - **An answer already refused is never sent again**, and the countdown the site
   quotes after a wrong answer is waited out locally rather than walked into.
+- **A send reads the site's answer** as one of five outcomes: correct, wrong,
+  too soon (inside the countdown after a wrong answer), the wrong part (that
+  part is not open, or is already solved), or a page it does not recognise.
+  A run that printed nothing has nothing to send, and says so.
 
 ## The input file
 

@@ -63,7 +63,10 @@ Two visible consequences:
 **Blocks.** A statement that needs an indented block (`Using:` lambdas,
 `Channel "x":` bodies, `Shikigami` definitions) puts the REPL into
 continuation mode (`   ...>`): keep typing indented lines, and finish with a
-blank line or the next top-level statement. Statements that are already
+blank line or the next top-level statement. An indented line with nothing
+above it to continue is an error
+(``error: this indented line continues nothing — start with a top-level
+`Keyword: operation` ``). Statements that are already
 complete evaluate immediately. Which errors mean "keep typing" is a property
 of the error itself, not of its wording — the front end marks them, so
 rephrasing a message can never change what the prompt does.
@@ -178,10 +181,17 @@ Commands:
 | `:visualize` | step through a recording of the session's own program (a text trace when piped) |
 | `:replay` | run the program again as it stands |
 | `:watch <file>` | replay whenever that file changes; bare `:watch` stops (terminal only) |
-| `:doc [name]` | a primitive's signature and summary; bare `:doc` browses the catalog (terminal only) |
+| `:doc [name]` | a primitive's signature and summary; bare `:doc` browses the catalog (the browser is terminal only; `:doc NAME` also works piped) |
 | `:docs [port]` | serve the documentation site for the rest of the session |
 | `:paste` | load a program from the system clipboard (terminal only) |
 | `:quit` | leave the domain (`:quit!` discards unsaved statements) |
+
+Several have a short form: `:h`, `:l`, `:t`, `:vis`, `:u`, and `:q` or
+`:exit` for `:quit` (`:q!` for `:quit!`). In a piped session the terminal-only
+commands explain themselves instead of being reported as unknown, for example
+`:edit is only available on an interactive terminal (it opens $EDITOR)`.
+`:docs` picks a free port unless you give one, so it does not collide with a
+`domain expansion: documentation` already running.
 
 A command's argument is the rest of the line, so a path with spaces in it is
 one path; `~` expands to the home directory. A bare `:load` or `:save` opens a
@@ -344,6 +354,29 @@ the parsed source, and only the *types* need the resolver.
 Go-to-definition takes the same route, so the same key that follows a
 `Shikigami:` call follows a name to the line that declares it.
 
+### The protocol, message by message
+
+`domain lsp` speaks JSON-RPC 2.0 over stdin and stdout with `Content-Length`
+framing, using the standard library only, and logs to stderr. The `initialize`
+reply announces full-text sync (`textDocumentSync: 1`), hover, definition,
+code actions, inlay hints and completion (trigger characters `:` and space, no
+resolve), as server `domain-lsp`.
+
+| Method | What the server does |
+|---|---|
+| `initialized`, `textDocument/didSave`, `$/cancelRequest`, `workspace/didChangeConfiguration` | accepted and ignored |
+| `shutdown` | replies `null` |
+| `textDocument/didOpen`, `textDocument/didChange` | stores the full text and publishes diagnostics |
+| `textDocument/didClose` | forgets the document and publishes an empty diagnostic list for it |
+| any other request | replies `null`; a notification gets no reply |
+
+Each published diagnostic carries a `range`, a `severity` (1 for an error, 2
+for a warning, 4 for anything else), its `code`, `source` `"domain"`, and the
+message with ` — ` and the help text appended when there is help. Columns are
+converted to UTF-16 code units against the live line, as the protocol counts
+them. A panic while handling a request is logged with its stack, and the
+request gets a `null` reply.
+
 ### Editor wiring
 
 **VS Code** — the binary carries the extension and installs it:
@@ -380,6 +413,22 @@ completion, go-to-definition, and quick fixes work as soon as it is installed
 [editors/README.md](../editors/README.md)). It finds the binary on your `PATH`
 by default; set `domain.server.path` if it lives elsewhere, and use the
 **Domain: Restart Language Server** command after upgrading the binary.
+
+The extension (`editors/vscode/package.json`) registers the language `domain`
+for `.domain` files, its TextMate grammar (generated from the language's own
+lists of keywords, primitives and builtins by `go test ./editors -update`),
+`#` line comments, auto-closing `()`, `{}` and `""`, and four-space indentation
+for `.domain` files. Its two settings:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `domain.server.path` | `"domain"` | the executable the server is started from, as `PATH lsp` |
+| `domain.trace.server` | `"off"` | `off`, `messages` or `verbose`: log the JSON-RPC traffic in the "Domain Language Server" output channel |
+
+**Vim**: the `editors/nvim` runtime files (`ftdetect`, `ftplugin`, `syntax`)
+work in Vim too. The ftplugin sets `expandtab` and a shift width of 4, since
+indentation is significant and a tab is a lex error. Nothing installs them:
+copy them into your runtime path.
 
 **Anything else**: it is plain stdio LSP — configure `domain lsp` as the
 server command for files matching `*.domain`.

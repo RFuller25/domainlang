@@ -84,7 +84,7 @@ var explore = &Primitive{
 		}
 
 		mode := exploreCollect
-		if name, ok := args.Ident("Mode"); ok {
+		if name, ok := args.Mode("Collect", "Count", "Distances", "Steps", "Cheapest", "Costs", "Tally"); ok {
 			m, known := exploreModeNames[name]
 			if !known {
 				return nil, &ResolveError{Pos: pos, Msg: fmt.Sprintf(

@@ -254,3 +254,27 @@ const declTransposeList = `func dmTransposeList[T any](rows [][]T) [][]T {
 	}
 	return out
 }`
+
+// extremeFn interns min or max of a list of a non-numeric ordered type (Text,
+// a tuple, an ordered Lineage), mirroring eval: a strict scan, so the first of
+// equals wins.
+func (g *gen) extremeFn(name string, elem *ir.Type) string {
+	return g.listFn("extreme:"+name+":"+canonicalKey(elem), "Extreme", func(fn string) (string, error) {
+		better := g.lessExpr(elem, "acc", "x")
+		if name == "min" {
+			better = g.lessExpr(elem, "x", "acc")
+		}
+		return fmt.Sprintf(`func %s(xs []%s) %s {
+	if len(xs) == 0 {
+		dmFail("%s of an empty list is undefined")
+	}
+	acc := xs[0]
+	for _, x := range xs[1:] {
+		if %s {
+			acc = x
+		}
+	}
+	return acc
+}`, fn, g.goType(elem), g.goType(elem), name, better), nil
+	})
+}

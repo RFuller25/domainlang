@@ -40,6 +40,7 @@ import (
 	"sync"
 	"time"
 
+	"domain/ast"
 	"domain/codegen"
 	"domain/ir"
 	"domain/lexer"
@@ -369,19 +370,27 @@ func buildCommand(program string, c Config, opts Options) (*command, error) {
 // Resolve runs the front end — lex, parse, resolve — over a program file's
 // source, leaving the pipeline unoptimized. Errors are prefixed with the path.
 func Resolve(program string, src []byte) (*ir.Pipeline, error) {
+	_, pipe, err := ResolveProgram(program, src)
+	return pipe, err
+}
+
+// ResolveProgram is Resolve that also hands back the resolved program, whose
+// definitions carry what resolving learned about them (a Domain Expansion's
+// Memo, for one).
+func ResolveProgram(program string, src []byte) (*ast.Program, *ir.Pipeline, error) {
 	toks, err := lexer.Lex(string(src))
 	if err != nil {
-		return nil, fmt.Errorf("%s: %v", program, err)
+		return nil, nil, fmt.Errorf("%s: %v", program, err)
 	}
 	prog, err := parser.Parse(string(src), toks)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %v", program, err)
+		return nil, nil, fmt.Errorf("%s: %v", program, err)
 	}
 	pipe, err := prims.ResolveWith(prog, prims.FileOptions(program))
 	if err != nil {
-		return nil, fmt.Errorf("%s: %v", program, err)
+		return nil, nil, fmt.Errorf("%s: %v", program, err)
 	}
-	return pipe, nil
+	return prog, pipe, nil
 }
 
 // resolveFile reads a program file and runs Resolve over it.

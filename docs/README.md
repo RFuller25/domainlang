@@ -92,4 +92,4 @@ it the site works, minus the buttons.
 **Every example in these pages runs.** A block marked ```domain run carries
 the input it is given and the output it must print, and the test suite runs
 each one — interpreted and compiled — and compares the output. There are
-351 runnable examples.
+724 runnable examples.

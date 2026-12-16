@@ -284,19 +284,12 @@ func (r *benchReport) writeTable(w io.Writer) {
 	// report says when it could not be made. One surviving cell is a common
 	// outcome on a heavy program — the naive pipeline is often the one that
 	// cannot finish — and silently omitting the ✓ would read as a pass.
-	switch n := r.agreeing(); {
-	case n > 1:
-		fmt.Fprintf(w, "  ✓ all %d cells that ran agreed on the output\n", n)
-	case n == 1:
-		fmt.Fprintf(w, "  · only one cell produced output, so nothing was cross-checked\n")
-	default:
-		fmt.Fprintf(w, "  · no cell produced output\n")
+	mark := "·"
+	if r.agreeing() > 1 {
+		mark = "✓"
 	}
-	if len(r.Passes) > 0 {
-		fmt.Fprintf(w, "  %d optimizer pass(es) fired: %s\n", len(r.Passes), strings.Join(r.Passes, ", "))
-	} else {
-		fmt.Fprintf(w, "  no optimizer passes fired\n")
-	}
+	fmt.Fprintf(w, "  %s %s\n", mark, r.agreementLine())
+	fmt.Fprintf(w, "  %s\n", r.passesLine())
 	for i := range r.Results {
 		if err := r.Results[i].Err; err != nil {
 			fmt.Fprintf(w, "  ! %s could not run: %v\n", r.Results[i].Config.Label(), err)
@@ -408,7 +401,29 @@ func (r *benchReport) writeMarkdown(w io.Writer) {
 	}
 	if r.Disagreement != "" {
 		fmt.Fprintf(w, "\n**COMPILER BUG: %s**\n", r.Disagreement)
+		return
 	}
+	fmt.Fprintf(w, "- %s\n", r.agreementLine())
+	fmt.Fprintf(w, "- %s\n", r.passesLine())
+}
+
+// agreementLine says whether the cells were cross-checked, so the Markdown and
+// the terminal report make the same claim.
+func (r *benchReport) agreementLine() string {
+	switch n := r.agreeing(); {
+	case n > 1:
+		return fmt.Sprintf("all %d cells that ran agreed on the output", n)
+	case n == 1:
+		return "only one cell produced output, so nothing was cross-checked"
+	}
+	return "no cell produced output"
+}
+
+func (r *benchReport) passesLine() string {
+	if len(r.Passes) == 0 {
+		return "no optimizer passes fired"
+	}
+	return fmt.Sprintf("%d optimizer pass(es) fired: %s", len(r.Passes), strings.Join(r.Passes, ", "))
 }
 
 type benchCellJSON struct {

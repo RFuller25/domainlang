@@ -379,6 +379,8 @@ func declinedSummary(reason string) string {
 		return "the accumulator's storage escapes through take/drop/slice"
 	case optimizer.DeclinedUnownableState:
 		return "the loop's state cannot be copied on entry"
+	case optimizer.DeclinedUnreachableStage:
+		return "an earlier body stage does not pass the state on"
 	}
 	return reason
 }

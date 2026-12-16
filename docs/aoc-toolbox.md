@@ -99,7 +99,7 @@ Life / origami / Minesweeper programs in
 
 | Classic helper | In Domain |
 |---|---|
-| `Set[T]` | the `Set<T>` type (Int/Text elements, insertion-ordered) |
+| `Set[T]` | the `Set<T>` type — elements must be [keyable](language.md#types) (Int, Text, or Lists/Tuples/Records of them; not Float); insertion-ordered |
 | `Set.Add(v)` | build with `Channeled Energy: Convert To Set`, `Union`, or `Intersect`; values are immutable, so "add" is set union |
 | `Set.Has(v)` | expr `contains(s, v)` |
 | `Set.Len()` | `Maximum Technique: Count` |
@@ -183,7 +183,7 @@ optimizer is allowed to substitute.
 | Classic helper | In Domain |
 |---|---|
 | `Memo[K, V].Get(key, compute)` | runtime `ir.Memo` — compute-once keyed caching for primitive implementers (codegen uses it to intern generated struct declarations). |
-| memoized recursion / DP | `Domain Expansion: Explore` — Domain has no recursion, and a search over keyable states (a state may hold a List) is what the visited set memoizes. |
+| memoized recursion / DP | a [Domain Expansion function](language.md#domain-expansion--your-own-functions) — `Domain Expansion "ways" (n: Int) : Int` may call itself, and is memoized when its arguments are plain values and it touches no changing global; or `Domain Expansion: Explore` when the problem is a search over keyable states (a state may hold a List), which its visited set memoizes |
 | "how many ways" over a DAG | `Domain Expansion: Explore` `Mode: Tally` + `Value:`/`Combine:` — each state folded once however many paths reach it |
 | linear DP over a sorted list | `Maximum Technique: Fold` with a `Map` accumulator (`insert`/`getor`) — linear, not quadratic, since [linear accumulators](optimizer.md#linear-accumulators--the-pass-that-runs-last) |
 
@@ -200,7 +200,7 @@ All expression builtins; all compile.
 | Classic helper | In Domain |
 |---|---|
 | `GCD(a, b)` | expr `gcd(a, b)` |
-| `Mod(a, b)` (Euclidean) | expr `mod(a, b)` or the `%` operator — never negative for a positive modulus |
+| `Mod(a, b)` (non-negative) | expr `mod(a, b)` or the `%` operator — floored: never negative for a positive modulus (`-7 % 2` is `1`); with a negative modulus the result takes its sign (`7 % -2` is `-1`) |
 | `DivMod(a, b)` | expr `divmod(a, b)` |
 | `Pow(b, e)` | expr `pow(b, e)` |
 | `IntSqrt(n)` | expr `isqrt(n)` — exact at perfect squares |

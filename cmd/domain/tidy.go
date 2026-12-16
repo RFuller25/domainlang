@@ -53,7 +53,7 @@ func parseTidyArgs(args []string) (paths []string, opts tidyOptions, err error) 
 // Tidy runs the rewrites over each path and returns the process exit code.
 func Tidy(paths []string, opts tidyOptions, stdin io.Reader, stdout, stderr io.Writer) int {
 	code := 0
-	for _, path := range paths {
+	for _, path := range expandDirs(paths) {
 		src, err := readSource(path, stdin)
 		if err != nil {
 			fmt.Fprintf(stderr, "domain: %v\n", err)

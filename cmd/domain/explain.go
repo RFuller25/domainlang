@@ -69,9 +69,10 @@ type explainStage struct {
 }
 
 type explainReport struct {
-	Program  string         `json:"program"`
-	Stages   []explainStage `json:"stages"`
-	Rewrites []string       `json:"rewrites"`
+	Program    string         `json:"program"`
+	Expansions []string       `json:"expansions,omitempty"`
+	Stages     []explainStage `json:"stages"`
+	Rewrites   []string       `json:"rewrites"`
 }
 
 // structuralWhat is the sentence for a node that is a statement of the
@@ -108,7 +109,7 @@ func lineKey(n *ir.Node) string {
 // buildExplain resolves the program twice — as written, and as the optimizer
 // leaves it — and describes the first in terms of the second.
 func buildExplain(path string, src []byte) (*explainReport, error) {
-	naive, err := runner.Resolve(path, src)
+	prog, naive, err := runner.ResolveProgram(path, src)
 	if err != nil {
 		return nil, err
 	}
@@ -169,6 +170,9 @@ func buildExplain(path string, src []byte) (*explainReport, error) {
 	}
 
 	rep := &explainReport{Program: path, Rewrites: []string{}}
+	for _, d := range prog.Expansions {
+		rep.Expansions = append(rep.Expansions, strings.TrimPrefix(d.Describe(), "Calls the "))
+	}
 	// add describes one node. base is the depth it sits at when its own line
 	// cannot say: a stage inlined from the prelude, or from a Shikigami defined
 	// elsewhere in the file, whose indentation is the definition's.
@@ -384,6 +388,9 @@ func Explain(path string, opts explainOptions, stdout, stderr io.Writer) int {
 
 func (r *explainReport) write(w io.Writer, color bool) {
 	fmt.Fprintf(w, "%s — %d stage(s)\n", r.Program, len(r.Stages))
+	for _, e := range r.Expansions {
+		fmt.Fprintf(w, "  %s\n", e)
+	}
 	changed := 0
 	for i := range r.Stages {
 		st := &r.Stages[i]

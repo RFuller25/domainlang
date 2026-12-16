@@ -277,7 +277,7 @@ func TestHoverShowsPrimitiveDocumentation(t *testing.T) {
 	}
 	results := drive(t, initialize(), didOpen(src), hover)
 	val := resultOf(t, results, 2).(map[string]any)["contents"].(map[string]any)["value"].(string)
-	for _, want := range []string{"Maximum Technique: Sum", "List<Int> → Int", "Sum of all elements", "primitives.md#sum"} {
+	for _, want := range []string{"Maximum Technique: Sum", "List<Int> → Int", "Sum of all elements", "ref-reductions.md#sum"} {
 		if !strings.Contains(val, want) {
 			t.Errorf("hover missing %q:\n%s", want, val)
 		}

@@ -722,8 +722,8 @@
   {
     "id": "Longest Path",
     "keyword": "Domain Expansion",
-    "signature": "Graph\u003cK\u003e × Start: × Goal: → Int",
-    "summary": "The heaviest path from Start to Goal that repeats no node (-1 when unreachable); corridors are contracted first.",
+    "signature": "Graph\u003cK\u003e × Start: × Goal: → Int | Grid\u003cT\u003e × (T → Bool) × Start: × Goal: → Int",
+    "summary": "The heaviest path from Start to Goal that repeats no node or cell (-1 when unreachable); on a Grid, Using: picks the open cells and Mode: Slopes follows arrows.",
     "anchor": "longest-path",
     "page": "ref-expansions.md"
   },
@@ -747,7 +747,7 @@
     "id": "Permutations",
     "keyword": "Domain Expansion",
     "signature": "List\u003cT\u003e → List\u003cList\u003cT\u003e\u003e",
-    "summary": "Every ordering of the list (bounded: more than 9 elements errors).",
+    "summary": "Every ordering of the list: n! of them, built in full, so slow past about 10 elements.",
     "anchor": "permutations",
     "page": "ref-expansions.md"
   },
@@ -827,7 +827,7 @@
     "id": "Subsets",
     "keyword": "Domain Expansion",
     "signature": "List\u003cT\u003e → List\u003cList\u003cT\u003e\u003e",
-    "summary": "The power set (bounded: more than 16 elements errors).",
+    "summary": "The power set: 2^n lists, empty first, each in input order.",
     "anchor": "subsets",
     "page": "ref-expansions.md"
   },

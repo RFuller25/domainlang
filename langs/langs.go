@@ -60,8 +60,7 @@ type Spec struct {
 	// Extra are sidecar files the runtime needs beside the program.
 	Extra map[string]string
 
-	// Exts are the filename extensions that identify this language, so
-	// `domain expansion: battle prog.domain rival.py` can infer --lang.
+	// Exts are the filename extensions that identify this language.
 	Exts []string
 
 	// Home is where to get the runtime, for the message a missing one earns.
@@ -170,8 +169,7 @@ func (s Spec) Command(dir string) ([]string, map[string]string, error) {
 }
 
 // CommandFor is Command for a program that already exists at path, rather than
-// one written into a throwaway directory. It is what battle uses: the file the
-// user named is run where it lies.
+// one written into a throwaway directory: the file is run where it lies.
 func (s Spec) CommandFor(path string) ([]string, error) {
 	bin, err := s.Binary()
 	if err != nil {

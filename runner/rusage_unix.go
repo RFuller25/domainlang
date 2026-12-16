@@ -9,8 +9,7 @@ import (
 
 // rusage records the peak resident set the kernel observed for a finished
 // process. It is the one allocation figure that needs no cooperation from the
-// thing being measured, which is what makes it the figure battle can print
-// for a Python program.
+// thing being measured, so it can be printed for a program in any language.
 func (r *execResult) rusage(st *os.ProcessState) {
 	if st == nil {
 		return

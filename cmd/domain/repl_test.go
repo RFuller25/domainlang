@@ -454,7 +454,7 @@ func TestReplDocLooksUpAPrimitive(t *testing.T) {
 	if !strings.Contains(out, "Maximum Technique: Fold") {
 		t.Errorf(":doc did not name the primitive:\n%s", out)
 	}
-	if !strings.Contains(out, "primitives.md#fold") {
+	if !strings.Contains(out, "#fold") {
 		t.Errorf(":doc did not point at the reference page:\n%s", out)
 	}
 	if !strings.Contains(out, `no primitive matches "zzzz"`) {

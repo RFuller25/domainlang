@@ -169,7 +169,7 @@ func matchMode(args ArgSet, in *ir.Type, pos token.Position) (matchModeKind, err
 	textIn := in.Equal(ir.Text())
 	listTextIn := in.Equal(ir.List(ir.Text()))
 
-	if mode, ok := args.Ident("Mode"); ok {
+	if mode, ok := args.Mode("One", "Each", "Try", "Scan"); ok {
 		switch matchModeKind(mode) {
 		case matchModeEach, matchModeTry, matchModeScan:
 			if !listTextIn {

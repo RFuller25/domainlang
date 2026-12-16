@@ -1,7 +1,6 @@
 package ir
 
 import (
-	"encoding/json"
 	"fmt"
 	"math"
 	"sort"
@@ -12,16 +11,33 @@ import (
 // A value as JSON, for the `tojson` builtin. A Record is an object, a List is
 // an array, and nothing has to be declared.
 
-// ToJSON renders a value as JSON.
-func ToJSON(v Value) (string, error) {
+// ToJSON renders a value as JSON. t is its static type, or nil: a Record's
+// fields are written in the order its type declares, as the compiled backend
+// writes them, rather than the order this value happened to be built in (the
+// two differ when an `if`'s arms build the same record in different orders).
+func ToJSON(v Value, t *Type) (string, error) {
 	var sb strings.Builder
-	if err := writeJSON(&sb, v); err != nil {
+	if err := writeJSON(&sb, v, t); err != nil {
 		return "", err
 	}
 	return sb.String(), nil
 }
 
-func writeJSON(sb *strings.Builder, v Value) error {
+// sub returns the type of t's i-th part for a value of kind k, or nil.
+func sub(t *Type, k TypeKind, i int) *Type {
+	if t == nil || t.Kind != k {
+		return nil
+	}
+	if k == KTuple {
+		if i < len(t.Elems) {
+			return t.Elems[i]
+		}
+		return nil
+	}
+	return t.Elem
+}
+
+func writeJSON(sb *strings.Builder, v Value, t *Type) error {
 	switch x := v.(type) {
 	case nil:
 		sb.WriteString("null")
@@ -42,21 +58,36 @@ func writeJSON(sb *strings.Builder, v Value) error {
 			if i > 0 {
 				sb.WriteByte(',')
 			}
-			if err := writeJSON(sb, e); err != nil {
+			et := sub(t, KList, 0)
+			if et == nil {
+				et = sub(t, KTuple, i)
+			}
+			if err := writeJSON(sb, e, et); err != nil {
 				return err
 			}
 		}
 		sb.WriteByte(']')
 	case *RecordValue:
+		names, types := x.Fields, []*Type(nil)
+		if t != nil && t.Kind == KRecord && len(t.Fields) == len(x.Fields) {
+			names, types = make([]string, len(t.Fields)), make([]*Type, len(t.Fields))
+			for i, f := range t.Fields {
+				names[i], types[i] = f.Name, f.Type
+			}
+		}
 		sb.WriteByte('{')
-		for i, name := range x.Fields {
+		for i, name := range names {
 			if i > 0 {
 				sb.WriteByte(',')
 			}
 			writeJSONString(sb, name)
 			sb.WriteByte(':')
 			val, _ := x.Get(name)
-			if err := writeJSON(sb, val); err != nil {
+			var ft *Type
+			if types != nil {
+				ft = types[i]
+			}
+			if err := writeJSON(sb, val, ft); err != nil {
 				return err
 			}
 		}
@@ -82,20 +113,50 @@ func writeJSON(sb *strings.Builder, v Value) error {
 			}
 			writeJSONString(sb, k)
 			sb.WriteByte(':')
-			if err := writeJSON(sb, byKey[k]); err != nil {
+			if err := writeJSON(sb, byKey[k], sub(t, KMap, 0)); err != nil {
 				return err
 			}
 		}
 		sb.WriteByte('}')
 	case *SetValue:
-		return writeJSON(sb, Value(x.Elems()))
+		var lt *Type
+		if et := sub(t, KSet, 0); et != nil {
+			lt = List(et)
+		}
+		return writeJSON(sb, Value(x.Elems()), lt)
 	default:
 		return fmt.Errorf("%s has no JSON form", DescribeValue(v))
 	}
 	return nil
 }
 
+// writeJSONString quotes s for JSON the way the compiled dmJSONString does:
+// quote, backslash, \n, \r and \t escaped, other control characters as
+// \u00XX, and everything else (<, >, & included) written as it is.
 func writeJSONString(sb *strings.Builder, s string) {
-	b, _ := json.Marshal(s)
-	sb.Write(b)
+	const hex = "0123456789abcdef"
+	sb.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '"':
+			sb.WriteString(`\"`)
+		case '\\':
+			sb.WriteString(`\\`)
+		case '\n':
+			sb.WriteString(`\n`)
+		case '\r':
+			sb.WriteString(`\r`)
+		case '\t':
+			sb.WriteString(`\t`)
+		default:
+			if r < 0x20 {
+				sb.WriteString(`\u00`)
+				sb.WriteByte(hex[r>>4])
+				sb.WriteByte(hex[r&0xf])
+				continue
+			}
+			sb.WriteRune(r)
+		}
+	}
+	sb.WriteByte('"')
 }
