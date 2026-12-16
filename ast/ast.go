@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"domain/ir"
 	"domain/token"
 )
 
@@ -37,6 +38,7 @@ var Keywords = []string{
 	"Part",
 	"Shikigami",
 	"Binding Vow",
+	"Incarnate",
 	"Reveal",
 }
 
@@ -73,6 +75,8 @@ var keywordWords = func() [][]string {
 type Program struct {
 	Statements []*Statement
 	Shikigamis []*ShikigamiDef
+	Expansions []*ExpansionDef
+	Lineages   []*LineageDef
 	Imports    []*Import
 	// Scope is the `Innate Domain:` this program declares, or nil for the
 	// default. Like Shikigami definitions and imports it is hoisted out of
@@ -216,6 +220,15 @@ type Statement struct {
 // PartDescription names a Part the way its source line reads, for a message.
 func (s *Statement) PartDescription() string {
 	return fmt.Sprintf("Part %q", s.PartName)
+}
+
+// IsSwitch reports whether s is a `Cursed Technique: Switch`, written with its
+// keyword or without. Its Block holds arms (Keyword "Case" or "Otherwise",
+// a Case's test as its Using: argument), not stages.
+func (s *Statement) IsSwitch() bool {
+	return s.Op != nil && (s.Keyword == "" || s.Keyword == "Cursed Technique") &&
+		len(s.Op.Words) == 1 && s.Op.Words[0] == "Switch" &&
+		len(s.Op.Strings)+len(s.Op.Ints)+len(s.Op.Modifiers) == 0
 }
 
 // Operation is a parsed operation phrase: the text after a keyword's colon.
@@ -487,6 +500,27 @@ type CallExpr struct {
 	// It is presentation only: nothing compares, hashes or dispatches on it,
 	// and a pass that rebuilds the call is free to drop it.
 	Braced bool
+
+	// Expansion is the user-defined function this call names, linked by the
+	// resolver. Nil for a builtin. A pass that rebuilds a call copies the
+	// struct, so the link survives every rewrite.
+	Expansion *ExpansionDef
+
+	// Lineage is the type a `Point{…}` builds, set by the resolver on the
+	// record call it becomes (Fn "record", every Trait given, defaults
+	// spliced in after the written fields). Before resolution the call's Fn
+	// is the Lineage's name. Nil for a plain record.
+	Lineage *ir.Type
+}
+
+// Nondet reports whether this call alone, arguments aside, can give two
+// answers to one question.
+func (x *CallExpr) Nondet() bool {
+	if x.Expansion != nil {
+		return x.Expansion.Random || x.Expansion.Global != ""
+	}
+	id, ok := x.Fn.(*Ident)
+	return ok && nondeterministic[id.Name]
 }
 
 // CondExpr is `if cond then a else b`. Both arms are lazy: only the selected

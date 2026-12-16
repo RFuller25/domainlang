@@ -14,7 +14,8 @@ import (
 // Ordered is deliberately narrower than Keyable: Float is ordered but not
 // keyable (NaN and ±0.0 make float identity treacherous), and a Record is
 // keyable but not ordered (its fields have names, not positions, so there is
-// no obvious precedence between them).
+// no obvious precedence between them) unless it is a Lineage that says how,
+// with `Order By:`.
 
 // Ordered reports whether values of t support < and >.
 func Ordered(t *Type) bool {
@@ -31,6 +32,8 @@ func Ordered(t *Type) bool {
 			}
 		}
 		return len(t.Elems) > 0
+	case KRecord:
+		return t.Lin != nil && t.Lin.Order != nil
 	}
 	return false
 }
@@ -77,6 +80,12 @@ func Compare(a, b Value) int {
 			}
 		}
 		return cmp.Compare(len(x), len(y))
+	case *RecordValue:
+		if x.Lin != nil && x.Lin.Order != nil {
+			if y, ok := b.(*RecordValue); ok {
+				return Compare(LineageKey(x.Lin, x), LineageKey(y.Lin, y))
+			}
+		}
 	}
 	return 0
 }

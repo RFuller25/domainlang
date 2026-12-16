@@ -52,7 +52,35 @@ func lintResolved(prog *ast.Program, pipe *ir.Pipeline, src string) []Diagnostic
 	lintGlobalStandDowns(pipe, add)
 	lintOpinions(pipe, add)
 	lintGlobalDeclaredInALoop(prog, add)
+	lintExpansions(prog, add)
 	return ds
+}
+
+// lintExpansions names the recursive Domain Expansions that are not memoized,
+// since each of their calls runs again: the cost the reader can do something
+// about. A memoized one needs no word here; `explain` says which they are.
+func lintExpansions(prog *ast.Program, add func(Diagnostic)) {
+	for _, d := range prog.Expansions {
+		if !d.Recursive || d.Memo {
+			continue
+		}
+		why := "it draws randomness, so no answer can be reused"
+		if d.Global != "" && !d.Random {
+			why = fmt.Sprintf("it uses the global %s, which changes, so no answer can be reused", d.Global)
+		} else if !d.Random {
+			for i, t := range d.In {
+				if t.Kind != ir.KBool && !ir.ListKeyable(t) {
+					why = fmt.Sprintf("its parameter %s is %s, which cannot be a memo key", d.Params[i].Name, t)
+					break
+				}
+			}
+		}
+		add(Diagnostic{
+			Severity: Hint, Code: "perf", Pos: d.Pos,
+			Msg:  fmt.Sprintf("Domain Expansion %s is recursive but not memoized: %s", d.Name, why),
+			Help: "every call runs its body again; a recursion that revisits the same arguments can take exponential time",
+		})
+	}
 }
 
 // lintDeclinedInPlace reports the accumulator updates that will copy their

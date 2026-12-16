@@ -21,7 +21,7 @@ syn match domainHole /{\%([^{}]\|{[^{}]*}\)*}/ contained
 
 " Themed pipeline keywords (statement heads). Matched with \ze so the colon
 " and operation phrase keep their own styling. Multi-word forms first.
-syn match domainKeyword /^\s*\%(Reverse Cursed Technique\|Inherited Technique\|Maximum Technique\|Channeled Energy\|Cursed Technique\|Domain Expansion\|Cursed Energy\|Cursed Object\|Innate Domain\|Simple Domain\|Binding Vow\|Cursed Tool\|Shikigami\|Channel\|Reveal\|Part\)\>/
+syn match domainKeyword /^\s*\%(Reverse Cursed Technique\|Inherited Technique\|Maximum Technique\|Channeled Energy\|Cursed Technique\|Domain Expansion\|Cursed Energy\|Cursed Object\|Innate Domain\|Simple Domain\|Binding Vow\|Cursed Tool\|Incarnate\|Shikigami\|Channel\|Reveal\|Part\)\>/
 
 " Foreign-language blocks: `Domain Expansion: Python` (or Go/rask/cRust/Weave) and
 " everything indented beneath it, which is that language's source rather than
@@ -80,13 +80,18 @@ syn match domainGlobalPrep /\%(^\s*\c\%(Cursed Object\|Cursed Tool\)\s*:\s*[A-Za
 " colouring a primitive as a declared name would be worse than leaving the rarer
 " `Of` declaration plain. The same rule, for the same reason, is what the
 " editor's own highlighter applies (cmd/domain/repl_highlight.go).
+" A Lineage: `Lineage "Name":`, `Trait name: Type`, `Heirloom name As …`,
+" `Innate Technique "name"`, `Hereditary Technique "name"`, `Order By:`, `Curtain:`.
+syn match domainLineage /^Lineage\>/
+syn match domainLineage /^\s\+\zs\%(Trait\|Heirloom\|Innate Technique\|Hereditary Technique\|Order By\|Curtain\)\>/
+syn match domainTraitName /\%(^\s\+\%(Trait\|Heirloom\)\s\+\)\@30<=[A-Za-z_][A-Za-z0-9_]*/
 syn match domainDeclName /^\s\+\zs[A-Za-z_][A-Za-z0-9_]*\ze\s\+\c\<as\>/
 syn match domainDeclPrep /\%(^\s\+[A-Za-z_][A-Za-z0-9_]*\s\+\)\@40<=\c\<as\>\ze\s/
 
 " The Go-backed primitives (the operation phrases). Title Case, so they never
 " collide with the lowercase builtins. Multi-word phrases first so the longest
 " name wins.
-syn match domainPrimitive /\<\%(Strongly Connected Components\|Convert To Sparse Grid\|Minimum Spanning Tree\|Compress Coordinates\|Connected Components\|Convert To Adjacency\|Convert To Integers\|Solve Linear System\|Convert To Entries\|Convert To Floats\|Convert To Edges\|Convert To Graph\|Extract Integers\|Topological Sort\|Convert To Grid\|Convert To Rows\|Convert To Map\|Convert To Set\|Count Matching\|Filter Entries\|Largest Clique\|Ragged Columns\|Sliding Reduce\|Sum Each Group\|Accumulate Up\|Evolve Counts\|Match Pattern\|Shortest Path\|Combinations\|Fast Forward\|Longest Path\|Map Elements\|Merge Ranges\|Permutations\|Polygon Area\|Select Top K\|Split Fields\|Binding Vow\|Count Cells\|Extrapolate\|Map Weights\|Minimum Cut\|Read Source\|Rotate Grid\|Sort Nested\|Difference\|Drop While\|Find Cells\|Find Cycle\|Find Index\|Flood Fill\|Map Values\|Product By\|Split Each\|Take While\|All Pairs\|Enumerate\|Flip Grid\|Intersect\|Map Cells\|Map Nodes\|Partition\|Quicksort\|Take Item\|Transpose\|Count By\|Dijkstra\|Group By\|Map Each\|Map Keys\|Pad Grid\|Combine\|Explore\|Flatten\|Iterate\|Product\|Reverse\|Sort By\|Subgrid\|Subsets\|Equals\|Filter\|Max By\|Min By\|Reduce\|Sum By\|Unfold\|Unique\|Values\|Window\|Apply\|Chunk\|Count\|Holds\|Pairs\|Range\|Split\|Union\|Emit\|Find\|Fold\|Join\|Root\|Scan\|Sort\|All\|Any\|BFS\|Max\|Min\|Sum\|Zip\)\>/
+syn match domainPrimitive /\<\%(Strongly Connected Components\|Convert To Sparse Grid\|Minimum Spanning Tree\|Compress Coordinates\|Connected Components\|Convert To Adjacency\|Convert To Integers\|Solve Linear System\|Convert To Entries\|Convert To Floats\|Convert To Edges\|Convert To Graph\|Extract Integers\|Topological Sort\|Convert To Grid\|Convert To Rows\|Convert To Map\|Convert To Set\|Count Matching\|Filter Entries\|Largest Clique\|Ragged Columns\|Sliding Reduce\|Sum Each Group\|Accumulate Up\|Evolve Counts\|Match Pattern\|Shortest Path\|Combinations\|Fast Forward\|Longest Path\|Map Elements\|Merge Ranges\|Permutations\|Polygon Area\|Select Top K\|Split Fields\|Binding Vow\|Count Cells\|Extrapolate\|Map Weights\|Minimum Cut\|Read Source\|Rotate Grid\|Sort Nested\|Difference\|Drop While\|Find Cells\|Find Cycle\|Find Index\|Flood Fill\|Map Values\|Product By\|Split Each\|Take While\|All Pairs\|Enumerate\|Flip Grid\|Intersect\|Map Cells\|Map Nodes\|Partition\|Quicksort\|Take Item\|Transpose\|Count By\|Dijkstra\|Group By\|Map Each\|Map Keys\|Pad Grid\|Combine\|Explore\|Flatten\|Iterate\|Product\|Reverse\|Sort By\|Subgrid\|Subsets\|Equals\|Filter\|Max By\|Min By\|Reduce\|Sum By\|Switch\|Unfold\|Unique\|Values\|Window\|Apply\|Chunk\|Count\|Holds\|Pairs\|Range\|Split\|Union\|Emit\|Find\|Fold\|Join\|Root\|Scan\|Sort\|All\|Any\|BFS\|Max\|Min\|Sum\|Zip\)\>/
 
 " The prelude's Shikigami. A Shikigami is called by its bare name, so these
 " read like primitives at a call site and are coloured as the operations they
@@ -140,6 +145,8 @@ hi def link domainBindPrep    Statement
 hi def link domainGlobalName  Define
 hi def link domainGlobalPrep  Statement
 hi def link domainDeclName    Define
+hi def link domainLineage     Keyword
+hi def link domainTraitName   Define
 hi def link domainDeclPrep    Statement
 hi def link domainWalrusName  Identifier
 hi def link domainWalrus      Operator

@@ -92,7 +92,8 @@ Each themed keyword names a role a statement can play.
 | `Cursed Technique:` | transforms |
 | `Channeled Energy:` | type conversions |
 | `Maximum Technique:` | reductions and aggregation |
-| `Domain Expansion:` | a **named algorithm, which the optimizer may replace** with a faster one that gives the same result |
+| `Domain Expansion:` | a **named algorithm, which the optimizer may replace** with a faster one that gives the same result — or one of [your own](#domain-expansion--your-own-functions) |
+| `Domain Expansion "name" (params) : Out` | defines a function for the expression layer ([below](#domain-expansion--your-own-functions)) |
 | `Reverse Cursed Technique:` | inversions |
 | `Simple Domain:` | loops |
 | `Channel "name":` | a named side branch computed from the current value |
@@ -100,6 +101,7 @@ Each themed keyword names a role a statement can play.
 | `Cursed Object:` / `Cursed Tool:` | declares a global / changes one ([below](#cursed-object--globals)) |
 | `Shikigami "name" (params) : In -> Out` / `Shikigami: Name` | defines a user operation / calls one |
 | `Binding Vow:` | an assertion about the current value |
+| `Lineage "Name":` / `Incarnate: Name` | declares a record type, with methods, class methods, Heirlooms and a Curtain / makes the current value one ([below](#lineage--your-own-record-types)). `Incarnate:` must be written with its keyword |
 | `Reveal:` | prints the current value |
 
 Two more things appear inside a statement's indented block rather than as
@@ -911,6 +913,325 @@ Reveal: stdout
 
 A Shikigami of your own with the same name replaces the prelude's.
 
+## Domain Expansion — your own functions
+
+A Shikigami names a run of *stages*. A Domain Expansion definition names an
+*expression*: a function with typed parameters and a typed result, called
+from any lambda like a builtin, and free to call itself.
+
+```domain run
+Domain Expansion "paths" (r: Int, c: Int) : Int
+    Consider edge As r = 0 or c = 0
+    if edge then 1 else paths(r - 1, c) + paths(r, c - 1)
+
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Channeled Energy: Convert List to Integers
+Cursed Technique: Map Each
+    Using: (n) -> paths(n, n)
+Reveal: stdout
+```
+```input
+2
+16
+```
+```output
+[6, 601080390]
+```
+
+The rules:
+
+- **The header is `Domain Expansion "name" (p: Type, …) : Result`.** The name
+  is one word, since it is called as `name(…)`, and may not be one the
+  language already uses. Every parameter and the result are declared.
+- **The body is one expression**, indented under the header, after any
+  number of `Consider name As …` lines. A `Consider` line binds a value or,
+  written with a lambda, a helper function, exactly as on a statement.
+  `Consider … Of` is refused: there is no pipeline value to read. An inner
+  `consider x as … in …`, written in lower case, is part of the expression.
+- **A body sees the globals declared above its first call.** Besides its
+  parameters, its own `Consider` lines and the other Domain Expansions, it
+  can read and write any `Cursed Object` declared above the first statement
+  that calls it, the same forward-only rule a statement follows. It sees no
+  channels and no stage bindings; pass those as arguments. An expansion that
+  uses a global cannot be called inside a Channel, and one from a library
+  sees no globals at all.
+- **Recursion is allowed**, direct or through another expansion. A
+  recursive expansion whose parameters are all `Int`, `Text`, `Bool` or
+  lists, tuples and records of them is **memoized**: each answer is computed
+  once per run and reused, so the call tree above costs one call per
+  distinct `(r, c)`. One that draws randomness, or writes a global, or reads
+  one that something changes, directly or through a call, is never
+  memoized, and the optimizer leaves its calls where they are. Reading a
+  global that is declared once and never changed keeps the memo, since it is
+  a constant of the run:
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Channeled Energy: Convert List to Integers
+Cursed Object: costs Of (xs) -> xs
+Domain Expansion "cheapest" (i: Int) : Int
+    if i >= length(costs) then 0
+    else item(costs, i) + min(list(cheapest(i + 1), cheapest(i + 2)))
+Cursed Technique: Apply
+    Using: (xs) -> min(list(cheapest(0), cheapest(1)))
+Reveal: stdout
+```
+```input
+10
+15
+20
+```
+```output
+15
+```
+
+- **Recursion is capped at 100000 calls deep**, in both backends. Past it the
+  run stops with `Domain Expansion paths: recursion deeper than 100000
+  calls`.
+- **It can be a stage.** `Domain Expansion: name` passes the current value as
+  the first argument and the rest by name, one indented line each; an
+  argument is a number, a text, `true`/`false`, or a name (a global, a
+  binding):
+
+```domain
+Domain Expansion "scale" (xs: List<Int>, by: Int) : Int
+    sum(xs) * by
+
+Domain Expansion: scale
+    by: 3
+```
+
+- **A library may hold them.** An `Inherited Technique:` file may define
+  Domain Expansions next to its Shikigami; a definition in the program shadows
+  a library's of the same name.
+
+## Lineage — your own record types
+
+A `record(…)` has whatever fields it was built with. A **Lineage** is a
+record type with a name: its fields, called Traits, are declared once with
+their types and any defaults, and its values print with the name, compare
+with `=`, and, given an `Order By:` line, sort and compare with `<`.
+
+```domain run
+Lineage "Robot":
+    Trait p: Int
+    Trait v: Int
+    Trait tag: Text As "bot"
+    Order By: (b) -> tuple(b.p, b.v)
+
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Match Pattern
+    Using: "p={p:int} v={v:int}"
+Incarnate: Robot
+Domain Expansion: Quicksort
+Cursed Technique: Map Each
+    Using: (b) -> with(b, "p", b.p + b.v)
+Reveal: stdout
+```
+```input
+p=3 v=1
+p=1 v=5
+p=2 v=-2
+```
+```output
+[Robot{p: 6, v: 5, tag: bot}, Robot{p: 0, v: -2, tag: bot}, Robot{p: 4, v: 1, tag: bot}]
+```
+
+The rules:
+
+- **The header is `Lineage "Name":`**, with one `Trait name: Type` line per
+  field, in the order the value prints. The name is a type, so it starts
+  with a capital and is letters and digits only; it may not be a built-in
+  type or the name of a Shikigami or Domain Expansion.
+- **`Name{trait: value, …}` makes one**, an *Incarnation*, anywhere an
+  expression goes. Every Trait without a default must be given; `Trait tag:
+  Text As "bot"` gives one, which sees no names, only literals and functions.
+  A List, Set or Map Trait with no default starts empty. The values are
+  worked out in the order written.
+- **A Lineage is a type.** Write it in a Domain Expansion's header, a
+  Shikigami's signature, or inside another type: `List<Robot>`,
+  `Map<Text, Robot>`, a Trait of another Lineage. `r.p` reads a Trait and
+  `with(r, "p", …)` changes one, as on any record. A Lineage may hold itself
+  through a List, Set or Map, which is how a tree is written
+  ([below](#trees-a-lineage-that-holds-itself)), but not directly or through
+  a tuple or Grid: no value of it could ever be made.
+- **`Order By: (r) -> key` orders it.** The key is an `Int`, `Float`, `Text`
+  or a tuple of them, and must come out the same every time: no randomness
+  and no global that changes. Sorting computes each key once.
+- **`Incarnate: Name` is a stage.** It makes the current value, or each
+  element of a list, a `Name`: from a record whose fields are some of the
+  Traits (the rest take their defaults), or from what its `Using:` lambda
+  gives. A value that is a `Name` already passes through.
+
+```domain run
+Lineage "Cell":
+    Trait r: Int
+    Trait c: Int As 0
+    Order By: (x) -> tuple(x.r, x.c)
+
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Channeled Energy: Convert List to Integers
+Incarnate: Cell
+    Using: (n) -> record("r", n % 3, "c", n)
+Maximum Technique: Fold
+    Seed: (xs) -> Cell{r: 9}
+    Using: (best, x) -> if x < best then x else best
+Reveal: stdout
+```
+```input
+5
+7
+3
+```
+```output
+Cell{r: 0, c: 3}
+```
+
+- **A library may hold them**, beside its Shikigami and Domain Expansions.
+
+### Techniques, Heirlooms and the Curtain
+
+A Lineage can also carry its own functions and shared values:
+
+- **`Innate Technique "name" (params) : Type`** is a method. It is a Domain
+  Expansion with one extra parameter, `self`, the value it is called on:
+  `p.step("U")`. It may call itself, and is memoized like any expansion.
+- **`Hereditary Technique "name" (params) : Type`** is a class method, with
+  no `self`. It is called on the Lineage: `Point.parse("3,4")`.
+- **`Heirloom name As value`** is a class variable: a global named
+  `Point.made`, set before the first statement. Read it as `Point.made` and
+  change it with `Point.made := …`, anywhere a global may be.
+- **`Curtain:`** holds members, indented beneath it, that only the
+  Lineage's own Techniques, defaults and `Order By:` may use. Using one from
+  outside is an error that names it. A curtained Trait cannot be set by a
+  `Name{…}` written outside, so it needs a default, or a Hereditary
+  Technique to build the value. Curtained Traits still print, compare and
+  sort.
+
+```domain run
+Lineage "Point":
+    Trait r: Int
+    Trait c: Int
+    Heirloom made As 0
+    Innate Technique "step" (d: Text) : Point
+        if d = "U" then with(self, "r", self.r - 1)
+        else if d = "D" then with(self, "r", self.r + 1)
+        else if d = "L" then with(self, "c", self.c - 1)
+        else with(self, "c", self.c + 1)
+    Innate Technique "manhattan" (o: Point) : Int
+        abs(self.r - o.r) + abs(self.c - o.c)
+    Hereditary Technique "origin" () : Point
+        Point{r: 0, c: 0} also Point.made := Point.made + 1
+
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Maximum Technique: Fold
+    Seed: (xs) -> Point.origin()
+    Using: (p, d) -> p.step(d)
+Cursed Technique: Apply
+    Using: (p) -> tuple(p, p.manhattan(Point.origin()), Point.made)
+Reveal: stdout
+```
+```input
+U
+U
+L
+D
+L
+```
+```output
+[Point{r: -1, c: -2}, 3, 2]
+```
+
+```domain run
+Lineage "Counter":
+    Trait n: Int As 0
+    Curtain:
+        Trait seen: Set<Int> As emptyset(0)
+        Innate Technique "remember" (x: Int) : Counter
+            with(self, "seen", insert(self.seen, x))
+    Innate Technique "add" (x: Int) : Counter
+        if contains(self.seen, x) then self
+        else with(self.remember(x), "n", self.n + 1)
+
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Channeled Energy: Convert List to Integers
+Maximum Technique: Fold
+    Seed: (xs) -> Counter{}
+    Using: (k, x) -> k.add(x)
+Cursed Technique: Apply
+    Using: (k) -> k.n
+Reveal: stdout
+```
+```input
+4
+2
+4
+9
+2
+```
+```output
+3
+```
+
+### Trees: a Lineage that holds itself
+
+A Trait can be a List, Set or Map of the Lineage it belongs to, so a value
+can be as deep as its input: a tree of orbits, a directory listing, an
+expression. A Trait like `moons: List<Body>` starts empty when it is left
+out, so a leaf is just `Body{name: "B"}`. Techniques walk the tree by calling
+themselves, one child at a time:
+
+```domain run
+Lineage "Body":
+    Trait name: Text
+    Trait moons: List<Body>
+    Hereditary Technique "grow" (sky: Map<Text, List<Text>>, name: Text) : Body
+        Body{name: name, moons: Body.each(sky, getor(sky, name, emptylist("")), 0)}
+    Hereditary Technique "each" (sky: Map<Text, List<Text>>, lines: List<Text>, i: Int) : List<Body>
+        if i >= length(lines) then emptylist(Body{name: ""})
+        else concat(list(Body.grow(sky, last(split(item(lines, i), ")")))), Body.each(sky, lines, i + 1))
+    Innate Technique "orbits" (depth: Int) : Int
+        depth + Body.sum(self.moons, depth + 1, 0)
+    Hereditary Technique "sum" (bs: List<Body>, depth: Int, i: Int) : Int
+        if i >= length(bs) then 0
+        else item(bs, i).orbits(depth) + Body.sum(bs, depth, i + 1)
+
+Cursed Energy: stdin
+Cursed Technique: Split Text by "\n"
+Maximum Technique: Group By
+    Using: (l) -> first(split(l, ")"))
+Cursed Technique: Apply
+    Using: (sky) -> Body.grow(sky, "COM").orbits(0)
+Reveal: stdout
+```
+```input
+COM)B
+B)C
+C)D
+D)E
+E)F
+B)G
+G)H
+D)I
+E)J
+J)K
+K)L
+```
+```output
+42
+```
+
+Equality, ordering with `Order By:`, sets, map keys, printing and `tojson`
+all follow the tree down. A tree held in a Set or as a map key must be
+keyable all the way down, so its Traits are Lists and Records of `Int` and
+`Text`; one with a Map Trait can still be printed, held in a List and walked.
+
 ## Simple Domain — loops
 
 A loop runs an indented sub-pipeline — its *body* — over the current value,
@@ -1056,6 +1377,58 @@ without carrying it around in its own value. The useful form is `Fold` with
 
 A Shikigami body and a `Using:` sub-pipeline cannot read a channel, so a loop
 written inside one of those cannot either.
+
+## Switch — choosing a path
+
+`Cursed Technique: Switch` runs one of several sub-pipelines, chosen by tests
+on the current value. Each `Case:` holds a test — a lambda of the current
+value that returns `Bool` — and, indented under it, the stages to run when
+that test is the first to hold. `Otherwise:` catches whatever no Case took and
+must come last.
+
+```domain run
+Cursed Energy: stdin
+Cursed Technique: Apply
+    Using: (t) -> toint(t)
+Cursed Technique: Switch
+    Case: (n) -> n > 100
+        Cursed Technique: Apply
+            Using: (n) -> n / 100
+    Case: (n) -> n % 2 = 0
+        Cursed Technique: Apply
+            Using: (n) -> n / 2
+    Otherwise:
+        Cursed Technique: Apply
+            Using: (n) -> 3 * n + 1
+Reveal: stdout
+```
+```input
+7
+```
+```output
+22
+```
+
+The rules:
+
+- **Tests run in order, and only the chosen arm runs.** A later test is not
+  evaluated once an earlier one holds.
+- **Every arm ends at one type**, which is what the Switch gives the stages
+  after it. An arm may change the type — Int in, Text out — as long as all of
+  them do the same.
+- **Otherwise may be left out only when every arm keeps the type.** A value no
+  Case takes then carries on unchanged.
+- **An arm is an ordinary sub-pipeline.** It may read a channel with `From:`
+  wherever its Switch could, but it may not define a Channel or hold a Part,
+  either of which would exist on one path only.
+- **A Switch goes anywhere a stage does**: in a loop body, where a For
+  loop's variable reaches its tests, or inside a `Using:` written as a
+  pipeline, which is how to branch per element. A `Consider` binding indented
+  under the Switch is in scope in every test and arm. The keyword may be left
+  out: a bare `Switch` is read as one.
+
+The optimizer works inside each arm as it does anywhere else, and stops at
+the Switch's edges: nothing is fused across one.
 
 ## Cursed Object — globals
 

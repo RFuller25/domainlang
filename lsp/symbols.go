@@ -35,6 +35,9 @@ const (
 	KindParam   = "Shikigami parameter"
 	KindLambda  = "lambda parameter"
 	KindFunc    = "function binding"
+	KindExp     = "Domain Expansion"
+	KindExpArg  = "Domain Expansion parameter"
+	KindLineage = "Lineage"
 )
 
 // Symbol is one name the program introduces, and everything known about it.
@@ -194,6 +197,48 @@ func (a *Analysis) Symbols() []Symbol {
 			})
 		}
 		walkLocals(def.Body)
+	}
+
+	// A Domain Expansion is visible everywhere; its parameters and Consider
+	// lines only inside its indented body. So is a Lineage's Technique,
+	// "Point.step", whose parameters include its `self`.
+	exps := a.Prog.Expansions
+	for _, l := range a.Prog.Lineages {
+		exps = append(exps[:len(exps):len(exps)], l.Techniques...)
+	}
+	for _, def := range exps {
+		var ps []string
+		for _, p := range def.Params {
+			ps = append(ps, p.Name+": "+prims.TypeString(p.Type))
+		}
+		add(Symbol{Name: def.Name, Kind: KindExp, Pos: def.Pos, From: 0, To: math.MaxInt,
+			Type: "(" + strings.Join(ps, ", ") + ") : " + prims.TypeString(def.Result)})
+		to, in := def.Pos.Line, def.Pos.Col-1
+		for l := to + 1; ; l++ {
+			t := lineText(a.Text, l)
+			if l > strings.Count(a.Text, "\n")+1 || strings.TrimSpace(t) != "" && len(t)-len(strings.TrimLeft(t, " \t")) <= in {
+				break
+			}
+			if strings.TrimSpace(t) != "" {
+				to = l
+			}
+		}
+		for _, p := range def.Params {
+			add(Symbol{Name: p.Name, Kind: KindExpArg, Type: prims.TypeString(p.Type), Pos: def.Pos, From: def.Pos.Line, To: to})
+		}
+		for _, b := range def.Binds {
+			add(Symbol{Name: b.Name, Kind: bindKind(b), Type: bindingType(b), Pos: b.Pos, From: b.Pos.Line, To: to})
+		}
+	}
+
+	// A Lineage is a type, visible everywhere; hovering it shows its Traits.
+	for _, def := range a.Prog.Lineages {
+		ts := make([]string, len(def.Traits))
+		for i, t := range def.Traits {
+			ts[i] = t.Name + ": " + prims.TypeString(t.Type)
+		}
+		add(Symbol{Name: def.Name, Kind: KindLineage, Pos: def.Pos, From: 0, To: math.MaxInt,
+			Type: "{" + strings.Join(ts, ", ") + "}"})
 	}
 
 	// Attach each write to the declaration in scope where it was written.

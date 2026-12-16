@@ -46,24 +46,7 @@ func isIntList(t *ir.Type) bool {
 
 // typeHasFloat reports whether Float appears anywhere in t.
 func typeHasFloat(t *ir.Type) bool {
-	if t == nil {
-		return false
-	}
-	if t.Kind == ir.KFloat {
-		return true
-	}
-	if typeHasFloat(t.Elem) || typeHasFloat(t.Key) {
-		return true
-	}
-	if slices.ContainsFunc(t.Elems, typeHasFloat) {
-		return true
-	}
-	for _, f := range t.Fields {
-		if typeHasFloat(f.Type) {
-			return true
-		}
-	}
-	return false
+	return t.Reaches(func(t *ir.Type) bool { return t.Kind == ir.KFloat })
 }
 
 // passes is the pass pipeline, in priority order within one round: the

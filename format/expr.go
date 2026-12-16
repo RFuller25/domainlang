@@ -80,6 +80,8 @@ func render(e ast.Expr) (string, int) {
 		// expressions and would otherwise call a perfectly ordinary name
 		// unrenderable.
 		return x.Name, bpAtom
+	case *ast.Witness:
+		return "<" + x.T.String() + ">", bpAtom
 	case *ast.FieldAccess:
 		return expr(x.Target, bpAtom) + "." + x.Field, bpAtom
 	case *ast.CallExpr:
@@ -143,10 +145,18 @@ func render(e ast.Expr) (string, int) {
 // `record(...)` rather than emit source that will not parse. Formatting is the
 // one operation that has to give back something valid whatever it is handed.
 func renderBraced(x *ast.CallExpr) (string, bool) {
-	if !x.Braced || len(x.Args) == 0 || len(x.Args)%2 != 0 {
+	id, ok := x.Fn.(*ast.Ident)
+	if !x.Braced || !ok || len(x.Args)%2 != 0 {
 		return "", false
 	}
-	if id, ok := x.Fn.(*ast.Ident); !ok || id.Name != "record" {
+	// `Point{…}` as written, or once resolved, a record call naming its Lineage.
+	name := ""
+	switch {
+	case x.Lineage != nil:
+		name = x.Lineage.Lin.Name
+	case id.Name != "record" && id.Name != "" && id.Name[0] >= 'A' && id.Name[0] <= 'Z':
+		name = id.Name
+	case id.Name != "record" || len(x.Args) == 0:
 		return "", false
 	}
 	fields := make([]string, 0, len(x.Args)/2)
@@ -157,7 +167,7 @@ func renderBraced(x *ast.CallExpr) (string, bool) {
 		}
 		fields = append(fields, name.Value+": "+expr(x.Args[i+1], bpAlso+1))
 	}
-	return "{" + strings.Join(fields, ", ") + "}", true
+	return name + "{" + strings.Join(fields, ", ") + "}", true
 }
 
 // isFieldName reports whether a field name is one the literal syntax can write

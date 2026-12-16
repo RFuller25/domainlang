@@ -257,6 +257,10 @@ var foreignPrim = &Primitive{
 // pipeline, exactly as a Shikigami's declared signature is. It is the only way
 // to get a non-Text value back out, because nothing else can know what the
 // foreign program meant by its output.
+// noLineages lowers a type with no Lineage in scope: a foreign block's values
+// cross a wire format that knows only the built-in types.
+var noLineages *resolver
+
 func foreignTypes(fb *ast.ForeignBlock, in *ir.Type, pos token.Position) (*ir.Type, *ir.Type, error) {
 	if in == nil {
 		return nil, nil, &ResolveError{Pos: pos, Msg: fmt.Sprintf(
@@ -265,7 +269,7 @@ func foreignTypes(fb *ast.ForeignBlock, in *ir.Type, pos token.Position) (*ir.Ty
 	}
 	inType, outType := in, ir.Text()
 	if fb.Sig != nil {
-		declared, err := lowerTypeExpr(fb.Sig.In, fb.Sig.Pos)
+		declared, err := noLineages.lowerTypeExpr(fb.Sig.In, fb.Sig.Pos)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -275,7 +279,7 @@ func foreignTypes(fb *ast.ForeignBlock, in *ir.Type, pos token.Position) (*ir.Ty
 				fb.Language, declared, in)}
 		}
 		inType = declared
-		if outType, err = lowerTypeExpr(fb.Sig.Out, fb.Sig.Pos); err != nil {
+		if outType, err = noLineages.lowerTypeExpr(fb.Sig.Out, fb.Sig.Pos); err != nil {
 			return nil, nil, err
 		}
 	}

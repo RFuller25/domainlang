@@ -117,7 +117,9 @@ func rewriteWindowReads(e ast.Expr, w string, read func(windowRead, token.Positi
 			for i, arg := range x.Args {
 				args[i] = walk(arg)
 			}
-			return &ast.CallExpr{Fn: x.Fn, Args: args, Pos: x.Pos, InPlace: x.InPlace}
+			c := *x
+			c.Args = args
+			return &c
 		default:
 			// An update, an `also`, a body: nothing this rule should rebuild.
 			ok = false

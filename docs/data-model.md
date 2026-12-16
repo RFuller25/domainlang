@@ -19,6 +19,7 @@ lambda see [expressions.md](expressions.md).
 | List | `List<T>` | any number of values of one type, in order | `[1, 2, 3]` |
 | Tuple | `(A, B)` | a fixed number of values, each with its own type | `[1, x]` |
 | Record | `{a: Int, b: Text}` | a fixed set of named fields | `{a: 1, b: x}` |
+| Lineage | `Point` | a record type with a name, declared by `Lineage "Point":` | `Point{r: 1, c: 2}` |
 | Map | `Map<K,V>` | keys, each with a value | `{k1: v1, k2: v2}` |
 | Set | `Set<T>` | distinct values | `{v1, v2}` |
 | Grid | `Grid<T>` | a rectangle of cells | its rows, one per line |
@@ -104,6 +105,14 @@ A record is a fixed set of named fields.
   them.
 
 See [ref-builtins-records.md](ref-builtins-records.md).
+
+A **Lineage** is a record type with a name (see
+[language.md](language.md#lineage--your-own-record-types)). A `Point` is a
+different type from a record with the same fields and from another Lineage
+with the same Traits. It is keyable when its Traits are, ordered only when it
+has an `Order By:` line, and prints with its name. Its Innate Techniques are
+called on a value, `p.step("U")`, and its Hereditary Techniques and
+Heirlooms through the name, `Point.parse(t)`, `Point.made`.
 
 ## Maps and Sets
 
@@ -255,6 +264,7 @@ How `Reveal` prints each type, in one place:
 | List | `[v1, v2, …]` |
 | Tuple | `[v1, v2, …]` — the same as a List. `(T1, T2)` is how the *type* is written; no value ever renders that way |
 | Record | `{a: v1, b: v2}`, fields in the order the type declares them |
+| Lineage | `Point{r: 1, c: 2}`, Traits in declared order, curtained ones included |
 | Map | `{k1: v1, k2: v2}`, in the order entries were added |
 | Set | `{v1, v2, …}`, in the order elements were added |
 | Grid | rows joined by newlines |
@@ -269,5 +279,6 @@ Text inside a collection is printed without quotes: `[a, b]`.
 - **Literals for Maps and Sets.** Build them from data with `Group By`,
   `Count By`, `Convert To Set`, `tomap` or `toset`.
 - **Big integers.** `Int` is 64 bits.
-- **Types that contain themselves**, such as a tree. See
-  [known limits](aoc-gaps.md#no-recursive-data).
+- **Built-in types that contain themselves.** A tree is a Lineage that holds
+  itself through a List, Set or Map; see
+  [trees](language.md#trees-a-lineage-that-holds-itself).

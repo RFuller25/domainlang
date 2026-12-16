@@ -364,7 +364,8 @@ func (r *resolver) bindGlobal(d *ast.Binding, rt *runtimeBind, declaring bool) (
 			"%q is already a global, declared at %s; use `Cursed Tool: %s As …` to change it",
 			d.Name, prev.pos, d.Name)}
 	}
-	if err := checkDeclaredName(d.Name, "a global", d.Pos, r.prims); err != nil {
+	// An Heirloom, "Point.made", cannot be spelled as anything else.
+	if err := checkDeclaredName(d.Name, "a global", d.Pos, r.prims); err != nil && !strings.Contains(d.Name, ".") {
 		return 0, err
 	}
 	if _, ok := r.channels[d.Name]; ok {

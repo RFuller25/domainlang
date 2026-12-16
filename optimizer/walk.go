@@ -168,7 +168,9 @@ func substIdent(e ast.Expr, name string, repl ast.Expr) ast.Expr {
 		for i, a := range x.Args {
 			args[i] = substIdent(a, name, repl)
 		}
-		return &ast.CallExpr{Fn: x.Fn, Args: args, Pos: x.Pos, InPlace: x.InPlace}
+		c := *x
+		c.Args = args
+		return &c
 	case *ast.CondExpr:
 		return &ast.CondExpr{
 			Cond: substIdent(x.Cond, name, repl),

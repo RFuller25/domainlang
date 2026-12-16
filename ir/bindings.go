@@ -10,6 +10,9 @@ import "domain/token"
 const (
 	MetaBinds     = "binds"
 	MetaBindNodes = "bindNodes"
+	// MetaExpansion marks the Apply a `Domain Expansion: name` stage lowers
+	// to with the *ast.ExpansionDef it calls.
+	MetaExpansion = "expansion"
 )
 
 // Binding is one `Consider x As/Of …` local whose value is computed when its

@@ -327,7 +327,7 @@ Reveal: stdout
 	if err == nil {
 		t.Fatal("expected an error")
 	}
-	if !strings.Contains(err.Error(), "only Shikigami definitions") {
+	if !strings.Contains(err.Error(), "only Shikigami, Domain Expansion and Lineage definitions") {
 		t.Errorf("error = %q, want the library-shape error", err.Error())
 	}
 }

@@ -201,12 +201,13 @@ func TestRunnableProgramCountsAreCurrent(t *testing.T) {
 		10: "ten", 11: "eleven", 12: "twelve", 13: "thirteen", 14: "fourteen",
 		15: "fifteen", 16: "sixteen", 17: "seventeen", 18: "eighteen",
 		19: "nineteen", 20: "twenty", 21: "twenty-one", 22: "twenty-two",
+		23: "twenty-three", 24: "twenty-four", 25: "twenty-five",
 	}
 	// Longest alternative first: Go's regexp is leftmost-*first*, so with
 	// `twenty` ahead of `twenty-one` the shorter one wins and "twenty-one"
 	// can never be recognized — the words table above has always had the
 	// entry, and the twenty-first example is what finally reached it.
-	anyWord := regexp.MustCompile(`\b(twenty-one|twenty-two|twenty|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)\b`)
+	anyWord := regexp.MustCompile(`\b(twenty-one|twenty-two|twenty-three|twenty-four|twenty-five|twenty|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)\b`)
 	// Flatten to one line and drop dots, so a window can span the line wrap and
 	// the "../examples/" inside a link target without the scan stopping early.
 	normalize := func(s string) string {

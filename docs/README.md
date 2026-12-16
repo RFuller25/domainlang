@@ -44,7 +44,7 @@ Installation is covered in the [repository README](../README.md).
    first program, and each feature of the language in turn. Start here.
 2. **[walkthroughs.md](walkthroughs.md)** — the same features again as whole
    programs, showing what flows from line to line.
-3. **The runnable programs** — twenty-one annotated programs in
+3. **The runnable programs** — twenty-four annotated programs in
    [../examples/](../examples/README.md) and thirteen classic challenges
    (FizzBuzz → Game of Life) in [../challenges/](../challenges/README.md).
 
@@ -92,4 +92,4 @@ it the site works, minus the buttons.
 **Every example in these pages runs.** A block marked ```domain run carries
 the input it is given and the output it must print, and the test suite runs
 each one — interpreted and compiled — and compares the output. There are
-343 runnable examples.
+351 runnable examples.

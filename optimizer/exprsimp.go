@@ -179,7 +179,9 @@ func (s *simplifier) simplify(e ast.Expr) ast.Expr {
 		for i, a := range x.Args {
 			args[i] = s.simplify(a)
 		}
-		e = &ast.CallExpr{Fn: x.Fn, Args: args, Pos: x.Pos, InPlace: x.InPlace}
+		c := *x
+		c.Args = args
+		e = &c
 	case *ast.CondExpr:
 		then := x.Then
 		// The `then` of an empty-list guard is the original expression kept
@@ -294,7 +296,9 @@ func (s *simplifier) rewriteCond(x *ast.CondExpr) (ast.Expr, bool) {
 	args := slices.Clone(th.Args)
 	args[diff] = &ast.CondExpr{Cond: x.Cond, Then: th.Args[diff], Else: el.Args[diff], Pos: x.Pos}
 	s.mark("shared conditional arms")
-	return &ast.CallExpr{Fn: th.Fn, Args: args, Pos: th.Pos, InPlace: th.InPlace}, true
+	c := *th
+	c.Args = args
+	return &c, true
 }
 
 // rewriteCall replaces a builtin call with a cheaper one that gives the same

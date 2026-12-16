@@ -165,6 +165,8 @@ func inferStatement(s *ast.Statement, names map[string]bool, source bool, vocab 
 	switch {
 	case names[strings.ToLower(strings.TrimSpace(op.Raw))]:
 		s.Keyword = "Shikigami"
+	case s.IsSwitch():
+		s.Keyword = "Cursed Technique"
 	case hasFrom(s):
 		s.Keyword = "Maximum Technique"
 	case isLoopPhrase(op):

@@ -97,10 +97,7 @@ func impure(e ast.Expr) bool {
 		// A call whose answer is not decided by its arguments — a draw from
 		// the run's stream, a reading of its clock. Its *arguments* may be
 		// perfectly pure and the call still is not.
-		if id, ok := x.Fn.(*ast.Ident); ok && ast.Nondeterministic(id.Name) {
-			return true
-		}
-		return slices.ContainsFunc(x.Args, impure)
+		return x.Nondet() || slices.ContainsFunc(x.Args, impure)
 	case *ast.CondExpr:
 		return impure(x.Cond) || impure(x.Then) || impure(x.Else)
 	case *ast.LetExpr:

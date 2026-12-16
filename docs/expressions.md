@@ -688,10 +688,13 @@ Each page has worked examples for its group.
   anything that needs one, use a
   [pipeline body](#pipeline-bodies--a-using-that-needs-a-primitive).
 - **User-defined functions.** A `Consider f As (x) -> …` binding gives you a
-  helper for one statement. For anything larger, define a
-  [Shikigami](language.md#shikigami--user-defined-operations), which works on
-  the pipeline.
-- **Recursion.** Use `Domain Expansion: Explore`
-  ([reference](ref-expansions.md)) for searching and counting over a space of
-  states, and `Longest Path`, `Minimum Cut` or `Largest Clique` for the graph
-  searches that usually call for it.
+  helper for one statement. One every lambda can call, recursive if need be,
+  is a [Domain Expansion definition](language.md#domain-expansion--your-own-functions).
+  A [Shikigami](language.md#shikigami--user-defined-operations) names stages
+  rather than an expression.
+- **Recursion.** Write a recursive
+  [Domain Expansion](language.md#domain-expansion--your-own-functions); it is
+  memoized for you. For a search over a space of states, `Domain Expansion:
+  Explore` ([reference](ref-expansions.md)) is usually faster, and `Longest
+  Path`, `Minimum Cut` or `Largest Clique` cover the graph searches that
+  usually call for it.

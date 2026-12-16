@@ -102,6 +102,8 @@ type importLoader struct {
 	loaded map[string]bool // absolute paths already loaded (diamonds load once)
 	stack  []string        // absolute paths on the current chain, for cycles
 	defs   []*loadedDef    // definitions in load order: dependencies first
+	exps   []*loadedDef
+	lins   []*ast.LineageDef
 }
 
 // loadedDef is one imported definition plus where it came from. impPos is the
@@ -110,6 +112,7 @@ type importLoader struct {
 // source actually has — the same discipline wrapShikigamiErr follows.
 type loadedDef struct {
 	def     *ast.ShikigamiDef
+	exp     *ast.ExpansionDef // or this, for a Domain Expansion
 	absPath string
 	display string // as the user would recognize it: "aoc.domain"
 	impPos  token.Position
@@ -202,7 +205,7 @@ func (l *importLoader) load(baseDir string, imp *ast.Import, rootPos token.Posit
 	// A library is a bag of Shikigami, not a program.
 	if len(libProg.Statements) > 0 {
 		return &ResolveError{Pos: imp.Pos, Msg: fmt.Sprintf(
-			"library %s must contain only Shikigami definitions (found a pipeline statement at %s)",
+			"library %s must contain only Shikigami, Domain Expansion and Lineage definitions (found a pipeline statement at %s)",
 			filepath.Base(abs), libProg.Statements[0].Pos)}
 	}
 
@@ -216,6 +219,10 @@ func (l *importLoader) load(baseDir string, imp *ast.Import, rootPos token.Posit
 		if err := l.load(libDir, nested, rootPos); err != nil {
 			return err
 		}
+	}
+	l.lins = append(l.lins, libProg.Lineages...)
+	for _, d := range libProg.Expansions {
+		l.exps = append(l.exps, &loadedDef{exp: d, absPath: abs, display: filepath.Base(abs), impPos: rootPos})
 	}
 	for _, d := range libProg.Shikigamis {
 		l.defs = append(l.defs, &loadedDef{
@@ -263,6 +270,20 @@ func (r *resolver) loadImports(prog *ast.Program, opts ResolveOptions) error {
 		r.shikigamis[ld.def.Name] = ld.def
 		r.origins[ld.def.Name] = DefSite{Origin: "import", Path: ld.absPath}
 		r.displays[ld.def.Name] = ld.display
+	}
+	// A program's own definition shadows a library's of the same name.
+	own := map[string]bool{}
+	for _, d := range prog.Expansions {
+		own[d.Name] = true
+	}
+	r.importedLins = l.lins
+	r.expSites = map[*ast.ExpansionDef]*loadedDef{}
+	for _, ld := range l.exps {
+		if d := ld.exp; !own[d.Name] {
+			own[d.Name] = true
+			r.imported = append(r.imported, d)
+			r.expSites[d] = ld
+		}
 	}
 	return nil
 }

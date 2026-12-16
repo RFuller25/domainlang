@@ -8,24 +8,24 @@ can express only with a workaround, and what to do instead.
 
 | Limit | What it affects | What to do |
 |---|---|---|
-| [No recursive data](#no-recursive-data) | nested lists of unknown depth, trees | nested integer lists as text: `nestedcmp`, `nestedflat`, `Sort Nested`; otherwise none |
-| [No recursion](#no-recursion) | "solve the smaller problem first" | `Domain Expansion: Explore` |
+| [Recursive data is a Lineage](#recursive-data-is-a-lineage) | nested lists of unknown depth, trees | a Lineage that holds itself; nested integer lists as text: `nestedcmp`, `nestedflat`, `Sort Nested` |
+| [Recursion is a function, not a stage](#recursion-is-a-function-not-a-stage) | "solve the smaller problem first" | a recursive Domain Expansion, or `Domain Expansion: Explore` |
 | [No functions as values](#no-functions-as-values) | `map`/`filter` inside an expression | a pipeline body |
 | [Updating a collection can copy it](#updating-a-collection-can-copy-it) | building a map, grid or list one write at a time | put the update in a `Fold`, `While` or `Repeat` |
 | [A lambda cannot name a channel](#a-lambda-cannot-name-a-channel) | read-only data needed inside a loop | `Fold` with `From:`, or a global |
 | [`Match Pattern` templates are flat](#match-pattern-templates-are-flat) | deeply nested line formats | `Case:`, or split first |
 
-## No recursive data
+## Recursive data is a Lineage
 
-Every value's shape is known before the program runs, and a type cannot
-contain itself. So a value whose depth depends on the input cannot be
-represented at all: a list of lists of lists nested arbitrarily deep, a pair
-whose halves may themselves be pairs, an expression tree, anything shaped like
-JSON.
+Every value's shape is known before the program runs, and a built-in type
+cannot contain itself: there is no `List` of arbitrarily deep `List`s. A
+value whose depth depends on the input (an expression tree, a directory
+listing, a tree of orbits) is written as a
+[Lineage that holds itself](language.md#trees-a-lineage-that-holds-itself)
+through a List, Set or Map, and walked by its own Techniques.
 
-This is the one limit with no general workaround, but the commonest case —
-nested lists of integers written as text, `[1,[2,[3]],4]` — has three tools
-that read the text directly:
+The commonest text form, nested lists of integers written as `[1,[2,[3]],4]`,
+also has three tools that read the text directly, with no tree built:
 
 | You want | Use |
 |---|---|
@@ -35,16 +35,18 @@ that read the text directly:
 
 A puzzle that rewrites the structure — reducing pairs that are nested too
 deep, say — can often be done on `nestedflat`'s `(depth, value)` list with a
-`Fold`. One that needs the tree itself (an expression to evaluate, a tree to
-walk) is still out of reach.
+`Fold`. One that needs the tree itself is a Lineage.
 
-## No recursion
+## Recursion is a function, not a stage
 
-A [Shikigami](language.md#recursion-is-refused) cannot call itself, and the
-expression layer has no user-defined functions.
+A [Shikigami](language.md#recursion-is-refused) cannot call itself. A
+[Domain Expansion definition](language.md#domain-expansion--your-own-functions)
+can, and is memoized, which covers "count the ways" recurrences directly. It
+can read the parsed input from a global declared above its first call and
+keep the memo, and recursion stops at 100000 calls deep.
 
-Most problems that look recursive are searches over a space of states, and
-`Domain Expansion: Explore` covers them
+Many problems that look recursive are searches over a space of states, and
+`Domain Expansion: Explore` covers them faster
 ([reference](ref-expansions.md)):
 
 | You want | Use |

@@ -35,7 +35,7 @@ var genericArity = map[string]int{
 }
 
 // lowerTypeExpr converts a written type to an ir.Type, or reports why it cannot.
-func lowerTypeExpr(te *ast.TypeExpr, pos token.Position) (*ir.Type, error) {
+func (r *resolver) lowerTypeExpr(te *ast.TypeExpr, pos token.Position) (*ir.Type, error) {
 	if te == nil {
 		return nil, &ResolveError{Pos: pos, Msg: "missing type"}
 	}
@@ -52,7 +52,7 @@ func lowerTypeExpr(te *ast.TypeExpr, pos token.Position) (*ir.Type, error) {
 	case te.Tuple != nil:
 		elems := make([]*ir.Type, len(te.Tuple))
 		for i, el := range te.Tuple {
-			t, err := lowerTypeExpr(el, at)
+			t, err := r.lowerTypeExpr(el, at)
 			if err != nil {
 				return nil, err
 			}
@@ -66,7 +66,7 @@ func lowerTypeExpr(te *ast.TypeExpr, pos token.Position) (*ir.Type, error) {
 		// {a: Int, b: Text}. The parser has already refused duplicates.
 		fields := make([]ir.Field, len(te.Fields))
 		for i, f := range te.Fields {
-			t, err := lowerTypeExpr(f.Type, at)
+			t, err := r.lowerTypeExpr(f.Type, at)
 			if err != nil {
 				return nil, err
 			}
@@ -83,6 +83,12 @@ func lowerTypeExpr(te *ast.TypeExpr, pos token.Position) (*ir.Type, error) {
 		return mk(), nil
 	}
 
+	if d := r.lineageNamed(te.Name); d != nil {
+		if len(te.Args) > 0 {
+			return nil, &ResolveError{Pos: at, Msg: fmt.Sprintf("%s is a Lineage, which takes no type arguments", te.Name)}
+		}
+		return d.T, nil
+	}
 	arity, ok := genericArity[te.Name]
 	if !ok {
 		return nil, &ResolveError{Pos: at, Msg: fmt.Sprintf(
@@ -95,7 +101,7 @@ func lowerTypeExpr(te *ast.TypeExpr, pos token.Position) (*ir.Type, error) {
 
 	args := make([]*ir.Type, len(te.Args))
 	for i, a := range te.Args {
-		t, err := lowerTypeExpr(a, at)
+		t, err := r.lowerTypeExpr(a, at)
 		if err != nil {
 			return nil, err
 		}
@@ -134,6 +140,14 @@ func lowerTypeExpr(te *ast.TypeExpr, pos token.Position) (*ir.Type, error) {
 	return nil, &ResolveError{Pos: at, Msg: fmt.Sprintf("unknown type %q", te.Name)}
 }
 
+// lineageNamed is the Lineage called name, or nil. A nil resolver has none.
+func (r *resolver) lineageNamed(name string) *ast.LineageDef {
+	if r == nil {
+		return nil
+	}
+	return r.lineages[name]
+}
+
 // knownTypeNames lists the writable type names, for the unknown-type message.
 func knownTypeNames() string {
 	return strings.Join([]string{
@@ -145,20 +159,20 @@ func knownTypeNames() string {
 
 // lowerLambdaType lowers a lambda parameter's declared type to its parameter
 // types and result type.
-func lowerLambdaType(lt *ast.LambdaType, pos token.Position) (params []*ir.Type, result *ir.Type, err error) {
+func (r *resolver) lowerLambdaType(lt *ast.LambdaType, pos token.Position) (params []*ir.Type, result *ir.Type, err error) {
 	if len(lt.Params) == 0 {
 		return nil, nil, &ResolveError{Pos: pos,
 			Msg: "a lambda parameter needs at least one argument type, e.g. (Int) -> Bool"}
 	}
 	params = make([]*ir.Type, len(lt.Params))
 	for i, p := range lt.Params {
-		t, err := lowerTypeExpr(p, pos)
+		t, err := r.lowerTypeExpr(p, pos)
 		if err != nil {
 			return nil, nil, err
 		}
 		params[i] = t
 	}
-	result, err = lowerTypeExpr(lt.Result, pos)
+	result, err = r.lowerTypeExpr(lt.Result, pos)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -170,37 +184,6 @@ func lowerLambdaType(lt *ast.LambdaType, pos token.Position) (params []*ir.Type,
 func TypeString(te *ast.TypeExpr) string { return typeExprString(te) }
 
 // typeExprString renders a written type back to source form, for messages.
-func typeExprString(te *ast.TypeExpr) string {
-	switch {
-	case te == nil:
-		return "<none>"
-	case te.Lambda != nil:
-		parts := make([]string, len(te.Lambda.Params))
-		for i, p := range te.Lambda.Params {
-			parts[i] = typeExprString(p)
-		}
-		return "(" + strings.Join(parts, ", ") + ") -> " + typeExprString(te.Lambda.Result)
-	case te.Tuple != nil:
-		parts := make([]string, len(te.Tuple))
-		for i, p := range te.Tuple {
-			parts[i] = typeExprString(p)
-		}
-		return "(" + strings.Join(parts, ", ") + ")"
-	case te.Fields != nil:
-		// Written the way ir.Type.String() prints a record, so a declared type
-		// and the type it is compared against read identically in a message.
-		parts := make([]string, len(te.Fields))
-		for i, f := range te.Fields {
-			parts[i] = f.Name + ":" + typeExprString(f.Type)
-		}
-		return "{" + strings.Join(parts, ", ") + "}"
-	case len(te.Args) > 0:
-		parts := make([]string, len(te.Args))
-		for i, a := range te.Args {
-			parts[i] = typeExprString(a)
-		}
-		return te.Name + "<" + strings.Join(parts, ", ") + ">"
-	default:
-		return te.Name
-	}
-}
+// A record is written the way ir.Type.String() prints one, so a declared type
+// and the type it is compared against read identically.
+func typeExprString(te *ast.TypeExpr) string { return te.Render(":") }

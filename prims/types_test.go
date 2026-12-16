@@ -26,7 +26,7 @@ func parseType(t *testing.T, written string) (string, error) {
 	if len(prog.Shikigamis) != 1 || prog.Shikigamis[0].Sig == nil {
 		t.Fatalf("no signature parsed from %q", written)
 	}
-	ty, err := lowerTypeExpr(prog.Shikigamis[0].Sig.In, token.Position{Line: 1, Col: 1})
+	ty, err := noLineages.lowerTypeExpr(prog.Shikigamis[0].Sig.In, token.Position{Line: 1, Col: 1})
 	if err != nil {
 		return "", err
 	}
@@ -114,14 +114,14 @@ func TestSignatureArrowBindsToTheSignature(t *testing.T) {
 	if sig.In.Lambda != nil {
 		t.Fatal("the left side should be a tuple, not a lambda type")
 	}
-	in, err := lowerTypeExpr(sig.In, token.Position{})
+	in, err := noLineages.lowerTypeExpr(sig.In, token.Position{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if in.String() != "(Int, Int)" {
 		t.Errorf("input = %s, want (Int, Int)", in)
 	}
-	out, err := lowerTypeExpr(sig.Out, token.Position{})
+	out, err := noLineages.lowerTypeExpr(sig.Out, token.Position{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func lowerWritten(t *testing.T, written string) *ir.Type {
 	if err != nil {
 		t.Fatalf("parse %q: %v", written, err)
 	}
-	ty, err := lowerTypeExpr(prog.Shikigamis[0].Sig.In, token.Position{Line: 1, Col: 1})
+	ty, err := noLineages.lowerTypeExpr(prog.Shikigamis[0].Sig.In, token.Position{Line: 1, Col: 1})
 	if err != nil {
 		t.Fatalf("lower %q: %v", written, err)
 	}

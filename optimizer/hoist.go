@@ -294,7 +294,7 @@ func (h *hoister) candidate(slot *ast.Expr, env typecheck.Env) invariant {
 // randomness, and reads nothing a `:=` writes.
 func (h *hoister) invariant(e ast.Expr, varying map[string]bool) bool {
 	switch x := e.(type) {
-	case *ast.IntLit, *ast.FloatLit, *ast.BoolLit, *ast.StringLit:
+	case *ast.IntLit, *ast.FloatLit, *ast.BoolLit, *ast.StringLit, *ast.Witness:
 		return true
 	case *ast.Ident:
 		return !varying[x.Name] && !h.written[x.Name]

@@ -75,15 +75,7 @@ func buildOrderedSort(op *ast.Operation, in *ir.Type, pos token.Position) *ir.No
 			if err != nil {
 				return nil, runtimeErr("Sort", pos, "%v", err)
 			}
-			out := append([]ir.Value(nil), xs...)
-			sort.SliceStable(out, func(i, j int) bool {
-				c := ir.Compare(out[i], out[j])
-				if desc {
-					return c > 0
-				}
-				return c < 0
-			})
-			return out, nil
+			return ir.SortStable(xs, desc), nil
 		},
 	}
 }

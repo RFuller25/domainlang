@@ -36,6 +36,9 @@ func (g *gen) listFn(key, prefix string, build func(name string) (string, error)
 // sortFn interns a stable sort for one element type, over the same ordering
 // ir.Compare defines — so `sort(xs)` in a lambda and a `Sort` stage agree.
 func (g *gen) sortFn(elem *ir.Type) string {
+	if elem.Lin != nil {
+		return g.lineageSortFn(elem, false)
+	}
 	elemGo := g.goType(elem)
 	return g.listFn("sort:"+canonicalKey(elem), "Sort", func(name string) (string, error) {
 		g.imp("slices")

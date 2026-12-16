@@ -70,7 +70,7 @@ go run ./cmd/domain build testdata/day1.domain -o day1
 
 There is plenty to run and read:
 
-- Twenty-one annotated programs, each showing one piece of the language, in
+- Twenty-four annotated programs, each showing one piece of the language, in
   [`examples/`](examples/README.md).
 - Thirteen classic challenges — FizzBuzz, Two Sum, Kadane, Conway's Game of
   Life, Minesweeper — in [`challenges/`](challenges/README.md).
@@ -182,6 +182,7 @@ per-element detail is decided: `(a, b) -> a + b = 2020`.
 | `Shikigami "name" (p: T) : In -> Out` | a user-defined operation | the prelude: `Lines`, `Blocks`, `Ints`, `Digit Grid`, `Top K Sum` |
 | `Cursed Object:` / `Cursed Tool:` | declares a program-wide value / changes it | `Cursed Object: total As 0` |
 | `Binding Vow:` | an assertion about the current value | Count Equals N, All Values > N |
+| `Lineage "Name":` / `Incarnate:` | declares a named record type, with methods (`Innate Technique`), class methods (`Hereditary Technique`), class variables (`Heirloom`) and private members (`Curtain:`) / makes the current value one (keyword required) | `Point{r: 1, c: 2}`, `p.step("U")`, `Point.parse(t)`, `Incarnate: Point` |
 | `Reveal:` | prints the current value | `stdout` |
 
 What you get:

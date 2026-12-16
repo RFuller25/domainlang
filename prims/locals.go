@@ -394,7 +394,7 @@ func literalOf(v ir.Value, pos token.Position) (ast.Expr, bool) {
 // a program without bindings byte-for-byte what it parsed as, and too lazy
 // leaves a global read as a bare identifier that nothing later binds.
 func (r *resolver) rewritesNeeded() bool {
-	return len(r.locals) > 0 || len(r.globals) > 0
+	return len(r.locals) > 0 || len(r.globals) > 0 || len(r.expansions) > 0 || len(r.lineages) > 0
 }
 
 // rewriteLambda rewrites a lambda body against the bindings and globals in
@@ -462,6 +462,12 @@ func (r *resolver) rewriteExpr(e ast.Expr, shadowed map[string]bool) (ast.Expr, 
 		if err != nil {
 			return nil, err
 		}
+		if fa, ok := x.Fn.(*ast.FieldAccess); ok {
+			return r.techniqueCall(x, fa, args, shadowed)
+		}
+		if id, ok := x.Fn.(*ast.Ident); ok && x.Braced && id.Name != "record" {
+			return r.incarnation(x, args, id)
+		}
 		if id, ok := x.Fn.(*ast.Ident); ok && !shadowed[id.Name] {
 			if b := r.lookupLocal(id.Name); b != nil {
 				b.src.Used = true
@@ -478,11 +484,16 @@ func (r *resolver) rewriteExpr(e ast.Expr, shadowed map[string]bool) (ast.Expr, 
 					"%q is a global, which is a value rather than a function, so it cannot be called",
 					id.Name)}
 			}
+			if d := r.expansions[id.Name]; d != nil {
+				return r.linkExpansionCall(x, args, d)
+			}
 		}
 		if !changed {
 			return x, nil
 		}
-		return &ast.CallExpr{Fn: x.Fn, Args: args, Pos: x.Pos}, nil
+		c := *x
+		c.Args = args
+		return &c, nil
 
 	case *ast.UnaryExpr:
 		v, err := r.rewriteExpr(x.X, shadowed)
@@ -506,6 +517,9 @@ func (r *resolver) rewriteExpr(e ast.Expr, shadowed map[string]bool) (ast.Expr, 
 		return &ast.BinaryExpr{Op: x.Op, Left: l, Right: rr, Pos: x.Pos}, nil
 
 	case *ast.FieldAccess:
+		if d := r.lineageOf(x.Target, shadowed); d != nil {
+			return r.heirloomRead(d, x, shadowed)
+		}
 		t, err := r.rewriteExpr(x.Target, shadowed)
 		if err != nil || t == x.Target {
 			return x, err
@@ -560,6 +574,11 @@ func (r *resolver) rewriteExpr(e ast.Expr, shadowed map[string]bool) (ast.Expr, 
 		// instead is that a binding something writes to is never a constant in
 		// the first place (resolveBind), and the kinds that cannot be written
 		// to say so here.
+		if lin, h, ok := strings.Cut(x.Name, "."); ok {
+			if _, err := r.heirloom(r.lineages[lin], lin, h, x.Pos); err != nil {
+				return nil, err
+			}
+		}
 		if !shadowed[x.Name] {
 			if b := r.lookupLocal(x.Name); b != nil {
 				b.src.Used = true
@@ -791,7 +810,9 @@ func renameIdents(e ast.Expr, sub map[string]string, shadowed map[string]bool) a
 		for i, a := range x.Args {
 			args[i] = renameIdents(a, sub, shadowed)
 		}
-		return &ast.CallExpr{Fn: x.Fn, Args: args, Pos: x.Pos}
+		c := *x
+		c.Args = args
+		return &c
 	case *ast.CondExpr:
 		return &ast.CondExpr{
 			Cond: renameIdents(x.Cond, sub, shadowed),

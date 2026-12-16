@@ -5,7 +5,8 @@ One class of the [primitive reference](primitives.md).
 ## Domain Expansion — swappable algorithms
 
 These are the optimizer's targets: you name an algorithm, the compiler owes
-you its *result*.
+you its *result*. To define one of your own, see
+[Domain Expansion — your own functions](language.md#domain-expansion--your-own-functions).
 
 | Kind | Expansions |
 |---|---|

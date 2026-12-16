@@ -222,6 +222,9 @@ func writeValue(w *valueWriter, v Value) {
 		}
 		w.writeByte(']')
 	case *RecordValue:
+		if x.Lin != nil {
+			w.WriteString(x.Lin.Name)
+		}
 		w.writeByte('{')
 		for i, name := range x.Fields {
 			if w.over {
@@ -404,6 +407,9 @@ func FormatValueTyped(v Value, t *Type) string {
 			}
 			parts[i] = f.Name + ": " + FormatValueTyped(fv, f.Type)
 		}
+		if t.Lin != nil {
+			return t.Lin.Name + "{" + strings.Join(parts, ", ") + "}"
+		}
 		return "{" + strings.Join(parts, ", ") + "}"
 	case *MapValue:
 		if t.Kind != KMap {
@@ -520,7 +526,11 @@ func FormatShort(v Value) string {
 	case []Value:
 		return shortSeq("[", "]", len(x), func(i int) string { return FormatShort(x[i]) })
 	case *RecordValue:
-		return shortSeq("{", "}", len(x.Fields), func(i int) string {
+		open := "{"
+		if x.Lin != nil {
+			open = x.Lin.Name + "{"
+		}
+		return shortSeq(open, "}", len(x.Fields), func(i int) string {
 			name := x.Fields[i]
 			return name + ": " + FormatShort(x.Vals[name])
 		})

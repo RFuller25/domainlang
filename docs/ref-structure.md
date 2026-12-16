@@ -44,7 +44,7 @@ mid-pipeline Reveal becomes a debugging tool that does not disturb the
 program's answer — or its golden test. A nil sink discards, so a host that
 captures only stdout never sees stderr output mixed in.
 
-Control flow (`Repeat N` / `While` / `Iterate Until Fixed Point`), Channels
+Control flow (`Repeat N` / `While` / `Iterate Until Fixed Point` / `Switch`), Channels
 and their consumers, Shikigami definition/calls, vows, and the output sink
 are described in [language.md](language.md). All are fully supported by both
 backends, including vow stripping under `--release`.

@@ -94,6 +94,9 @@ func canonicalKey(t *ir.Type) string {
 		}
 		return "(" + strings.Join(parts, ", ") + ")"
 	case ir.KRecord:
+		if t.Lin != nil {
+			return "Lineage " + t.Lin.Name
+		}
 		parts := make([]string, len(t.Fields))
 		for i, f := range t.Fields {
 			parts[i] = f.Name + ":" + canonicalKey(f.Type)
@@ -119,9 +122,11 @@ func canonicalFields(t *ir.Type) []ir.Field {
 // is an ir.Memo: the declaration is generated once per canonical type key.
 func (g *gen) recordType(t *ir.Type) string {
 	var err error
-	name := g.records.Get(canonicalKey(t), func() string {
+	key := canonicalKey(t)
+	name := g.records.Get(key, func() string {
 		g.recordn++
 		name := fmt.Sprintf("R%d", g.recordn)
+		g.records.Put(key, name) // a Lineage's fields may name it again
 		var sb strings.Builder
 		fmt.Fprintf(&sb, "type %s struct {\n", name)
 		for _, f := range canonicalFields(t) {
@@ -257,9 +262,13 @@ func (g *gen) fmtFunc(t *ir.Type) string {
 			ff := g.scalarFmt("v."+fieldName(f.Name), f.Type)
 			parts[i] = goStr(f.Name+": ") + " + " + ff
 		}
+		open := "{"
+		if t.Lin != nil {
+			open = t.Lin.Name + "{"
+		}
 		fmt.Fprintf(&sb, `func %s(v %s) string {
-	return "{" + %s + "}"
-}`, name, goT, strings.Join(parts, ` + ", " + `))
+	return %s + %s + "}"
+}`, name, goT, goStr(open), strings.Join(parts, ` + ", " + `))
 	case ir.KTuple:
 		// The interpreter renders tuples list-style ([]Value under the hood).
 		parts := make([]string, len(t.Elems))

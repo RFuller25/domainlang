@@ -476,6 +476,16 @@ type resolver struct {
 	// after it.
 	locals     []localBind
 	shikigamis map[string]*ast.ShikigamiDef
+	// expansions is the program's Domain Expansion definitions by name
+	// (prims/expansion.go). Call sites link to them as they are rewritten.
+	expansions   map[string]*ast.ExpansionDef
+	imported     []*ast.ExpansionDef // from libraries, resolved with the program's own
+	expSites     map[*ast.ExpansionDef]*loadedDef
+	lineages     map[string]*ast.LineageDef // by name
+	linDefs      []*ast.LineageDef
+	importedLins []*ast.LineageDef
+	expDefs      []*ast.ExpansionDef        // every definition, libraries' first
+	expBusy      map[*ast.ExpansionDef]bool // bodies being linked right now
 	// origins says where each Shikigami came from — the embedded prelude, an
 	// imported library, or the user's own file. token.Position carries no file,
 	// so this is how an error inside an inlined body can say which file the
@@ -583,6 +593,7 @@ func ResolveWith(prog *ast.Program, opts ResolveOptions) (pipe *ir.Pipeline, err
 		channels:   map[string]*ir.Type{},
 		parts:      map[string]bool{},
 		shikigamis: map[string]*ast.ShikigamiDef{},
+		expansions: map[string]*ast.ExpansionDef{},
 		origins:    map[string]DefSite{},
 		displays:   map[string]string{},
 	}
@@ -622,7 +633,14 @@ func ResolveWith(prog *ast.Program, opts ResolveOptions) (pipe *ir.Pipeline, err
 	// since a Shikigami body is inlined into the pipeline and its expressions
 	// run like any other. See programScan for the three questions it settles
 	// and why they share a walk.
+	lins := append(r.importedLins, prog.Lineages...)
+	exps := append(r.imported, prog.Expansions...)
+	heirlooms := heirloomStmts(lins)
+	for _, d := range lins {
+		exps = append(exps, d.Techniques...)
+	}
 	scan := newProgramScan()
+	scan.walk(heirlooms, false)
 	scan.walk(prog.Statements, false)
 	for _, d := range r.shikigamis {
 		if d == nil {
@@ -642,6 +660,15 @@ func ResolveWith(prog *ast.Program, opts ResolveOptions) (pipe *ir.Pipeline, err
 			scan.walk(b.Body, true)
 		}
 	}
+	for _, d := range exps {
+		ast.UpdatedNames(d.Body, scan.updated)
+		for _, b := range d.Binds {
+			if b.Value != nil {
+				ast.UpdatedNames(b.Value, scan.updated)
+			}
+			updatedInLambda(b.Lambda, scan.updated)
+		}
+	}
 	scan.finish()
 
 	// Whether anything writes at all decides how the interpreter represents a
@@ -652,8 +679,21 @@ func ResolveWith(prog *ast.Program, opts ResolveOptions) (pipe *ir.Pipeline, err
 	}
 	r.laterGlobals = scan.declared
 	r.mutatedGlobals = scan.mutated
+	// A Technique's body is linked when a call to it is first typed, which for
+	// `p.step(…)` is in typecheck: it calls back through Front.
+	defer func(prev *typecheck.Frontier) { typecheck.Front = prev }(typecheck.Front)
+	typecheck.Front = &typecheck.Frontier{Link: r.enterExpansion}
+	if err := r.resolveLineages(lins, exps); err != nil {
+		return nil, err
+	}
+	if err := r.resolveExpansions(exps); err != nil {
+		return nil, err
+	}
+	if err := r.linkLineages(); err != nil {
+		return nil, err
+	}
 
-	stmts := prog.Statements
+	stmts := append(heirlooms, prog.Statements...)
 	var nodes []*ir.Node
 
 	rest, _, err := r.resolveSequence(stmts, nil, scopeTop)
@@ -661,6 +701,9 @@ func ResolveWith(prog *ast.Program, opts ResolveOptions) (pipe *ir.Pipeline, err
 	if err != nil {
 		// The partial pipeline rides along with the error; see resolveSequence.
 		return &ir.Pipeline{Nodes: nodes, Scope: r.scope.Name, Globals: len(r.globals)}, r.explainForwardGlobal(err)
+	}
+	if err := r.finishExpansions(); err != nil {
+		return nil, err
 	}
 	return &ir.Pipeline{Nodes: nodes, Scope: r.scope.Name, Globals: len(r.globals)}, nil
 }
@@ -682,6 +725,7 @@ const (
 	scopeChannel              // From: consumers only — a Channel body
 	scopeLoop                 // From: consumers only — a loop body
 	scopeNested               // neither: Shikigami and Using: bodies
+	scopeArm                  // From: consumers only — a Switch arm
 )
 
 // describe names a scope for an error message, so a refusal says which body
@@ -696,6 +740,8 @@ func (s scope) describe() string {
 		return "a loop body"
 	case scopeNested:
 		return "a Shikigami or Using: body"
+	case scopeArm:
+		return "a Switch arm"
 	default:
 		return "the top level"
 	}
@@ -760,6 +806,17 @@ func (r *resolver) resolveStatementBody(stmt *ast.Statement, cur *ir.Type, sc sc
 		}
 		nodes = append(nodes, subNodes...) // inline the body
 		cur = outType
+	case stmt.Keyword == "Domain Expansion" && stmt.Op != nil && r.expansions[stmt.Op.Raw] != nil:
+		return r.resolveExpansionStage(stmt, r.expansions[stmt.Op.Raw], cur, sc)
+	case stmt.Keyword == "Incarnate":
+		return r.resolveIncarnate(stmt, cur, sc)
+	case stmt.IsSwitch():
+		node, err := r.resolveSwitch(stmt, cur, sc)
+		if err != nil {
+			return nodes, nil, err
+		}
+		nodes = append(nodes, node)
+		cur = node.Out
 	case stmt.Keyword == "Simple Domain":
 		// A scope may add control-flow vocabulary of its own — a game's
 		// `Quit`, which is a way out of a loop nobody wrote. Its primitives

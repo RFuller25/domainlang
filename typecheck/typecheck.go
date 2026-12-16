@@ -12,7 +12,6 @@ package typecheck
 import (
 	"fmt"
 	"maps"
-	"slices"
 
 	"domain/ast"
 	"domain/builtins"
@@ -46,6 +45,8 @@ func ExprType(e ast.Expr, env Env) (*ir.Type, error) {
 		// the resolver's. The environment is not consulted at all, which is
 		// also why a global needs no seeding into it.
 		return x.Type, nil
+	case *ast.Witness:
+		return x.T, nil
 	case *ast.BlockBody:
 		// A sub-pipeline standing in for an expression: its result type is
 		// whatever the body resolves to against the type bound to the
@@ -379,6 +380,22 @@ func CheckArity(name string, n int) error {
 // callType types a builtin call. Several builtins are polymorphic in the
 // list element type, so the rules pattern-match on the argument types.
 func callType(x *ast.CallExpr, env Env) (*ir.Type, error) {
+	if fa, ok := x.Fn.(*ast.FieldAccess); ok && x.Expansion == nil {
+		return methodType(x, fa, env)
+	}
+	if d := x.Expansion; d != nil {
+		for i, a := range x.Args {
+			t, err := ExprType(a, env)
+			if err != nil {
+				return nil, err
+			}
+			if !t.Equal(d.In[i]) {
+				return nil, fmt.Errorf("%s: %s argument %d (%s) must be %s, got %s",
+					x.Pos, d.Name, i+1, d.Params[i].Name, d.In[i], t)
+			}
+		}
+		return d.Out, nil
+	}
 	id, ok := x.Fn.(*ast.Ident)
 	if !ok {
 		return nil, fmt.Errorf("%s: only builtin functions can be called", x.Pos)
@@ -1389,6 +1406,9 @@ func callType(x *ast.CallExpr, env Env) (*ir.Type, error) {
 	// Tuple already is — by reading the literal at resolve time — and it costs
 	// the language no new syntax at all. Both compile to a plain struct.
 	case "record":
+		if x.Lineage != nil {
+			return lineageType(x, args)
+		}
 		return recordType(x, args)
 	case "with":
 		if args[0] == nil || args[0].Kind != ir.KRecord {
@@ -1406,7 +1426,7 @@ func callType(x *ast.CallExpr, env Env) (*ir.Type, error) {
 				return nil, fmt.Errorf("%s: with field %q must be %s, got %s",
 					x.Pos, lit.Value, f.Type, args[2])
 			}
-			return args[0], nil
+			return args[0], curtained(args[0], lit.Value, x.Pos)
 		}
 		return nil, fmt.Errorf("%s: record %s has no field %q", x.Pos, args[0], lit.Value)
 	}
@@ -1439,6 +1459,21 @@ func recordType(x *ast.CallExpr, args []*ir.Type) (*ir.Type, error) {
 		fields = append(fields, ir.Field{Name: lit.Value, Type: args[i+1]})
 	}
 	return ir.Record(fields...), nil
+}
+
+// lineageType checks a resolved `Point{…}`: every Trait is given (the
+// resolver appended the defaults), each with its Trait's type.
+func lineageType(x *ast.CallExpr, args []*ir.Type) (*ir.Type, error) {
+	t := x.Lineage
+	for i := 0; i < len(args); i += 2 {
+		name := x.Args[i].(*ast.StringLit).Value
+		for _, f := range t.Fields {
+			if f.Name == name && !args[i+1].Equal(f.Type) {
+				return nil, fmt.Errorf("%s: %s.%s is %s, got %s", x.Pos, t.Lin.Name, name, f.Type, args[i+1])
+			}
+		}
+	}
+	return t, nil
 }
 
 // needGraph requires the first argument to be a Graph, returning its type so
@@ -1588,6 +1623,9 @@ func binaryType(x *ast.BinaryExpr, env Env) (*ir.Type, error) {
 			return nil, fmt.Errorf("%s: cannot compare %s %s %s (different types)",
 				x.Pos, lt, relSymbol(x.Op), rt)
 		}
+		if lt.Lin != nil && !ir.Ordered(lt) {
+			return nil, fmt.Errorf("%s: Lineage %s has no ordering, so %s cannot compare it; give it an `Order By:` line", x.Pos, lt, relSymbol(x.Op))
+		}
 		if !ir.Ordered(lt) {
 			return nil, fmt.Errorf("%s: %s has no ordering, so %s cannot compare it "+
 				"(Int, Float, Text, and tuples of those do)", x.Pos, lt, relSymbol(x.Op))
@@ -1625,7 +1663,7 @@ func fieldType(x *ast.FieldAccess, env Env) (*ir.Type, error) {
 	}
 	for _, f := range tt.Fields {
 		if f.Name == x.Field {
-			return f.Type, nil
+			return f.Type, curtained(tt, x.Field, x.Pos)
 		}
 	}
 	return nil, fmt.Errorf("%s: record %s has no field %q", x.Pos, tt, x.Field)
@@ -1699,26 +1737,5 @@ func LambdaType(l *ast.Lambda, paramTypes ...*ir.Type) (*ir.Type, error) {
 // states. Refusing at the outer type only would let that through and produce
 // an answer nobody could explain.
 func containsView(t *ir.Type) bool {
-	if t == nil {
-		return false
-	}
-	switch t.Kind {
-	case ir.KView:
-		return true
-	case ir.KList, ir.KSet, ir.KGrid, ir.KSparse, ir.KGraph:
-		return containsView(t.Elem)
-	case ir.KMap:
-		return containsView(t.Key) || containsView(t.Elem)
-	case ir.KTuple:
-		if slices.ContainsFunc(t.Elems, containsView) {
-			return true
-		}
-	case ir.KRecord:
-		for _, f := range t.Fields {
-			if containsView(f.Type) {
-				return true
-			}
-		}
-	}
-	return false
+	return t.Reaches(func(t *ir.Type) bool { return t.Kind == ir.KView })
 }

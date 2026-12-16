@@ -16,6 +16,7 @@ import "maps"
 type RecordValue struct {
 	Fields []string // field names in declared order
 	Vals   map[string]Value
+	Lin    *Lineage // the value's Lineage, or nil for a plain record
 }
 
 func NewRecordValue() *RecordValue {
@@ -30,13 +31,14 @@ func NewRecordValueSized(n int) *RecordValue {
 
 // With returns a copy of r with name bound to v — Set, functionally. The field
 // must already exist (the expression layer's `with` checks that statically), so
-// the copy is exactly the same shape.
+// the copy is exactly the same shape and shares the field names, clipped so a
+// later Set of a new name cannot write into the original's.
 func (r *RecordValue) With(name string, v Value) *RecordValue {
 	out := &RecordValue{
-		Fields: make([]string, len(r.Fields)),
+		Fields: r.Fields[:len(r.Fields):len(r.Fields)],
 		Vals:   make(map[string]Value, len(r.Vals)),
+		Lin:    r.Lin,
 	}
-	copy(out.Fields, r.Fields)
 	maps.Copy(out.Vals, r.Vals)
 	out.Vals[name] = v
 	return out

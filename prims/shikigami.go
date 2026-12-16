@@ -31,7 +31,7 @@ func (r *resolver) resolveShikigamiCall(stmt *ast.Statement, cur *ir.Type) ([]*i
 	}
 
 	var rewriteErr error
-	env, err := bindParams(def, r.args(stmt, &rewriteErr), stmt.Pos)
+	env, err := r.bindParams(def, r.args(stmt, &rewriteErr), stmt.Pos)
 	if rewriteErr != nil {
 		return nil, nil, rewriteErr
 	}
@@ -55,10 +55,10 @@ func (r *resolver) resolveShikigamiCall(stmt *ast.Statement, cur *ir.Type) ([]*i
 	// ("insert Convert To Integers") for free.
 	var wantIn, wantOut *ir.Type
 	if def.Sig != nil {
-		if wantIn, err = lowerTypeExpr(def.Sig.In, def.Sig.Pos); err != nil {
+		if wantIn, err = r.lowerTypeExpr(def.Sig.In, def.Sig.Pos); err != nil {
 			return nil, nil, r.sigErr(name, stmt.Pos, err)
 		}
-		if wantOut, err = lowerTypeExpr(def.Sig.Out, def.Sig.Pos); err != nil {
+		if wantOut, err = r.lowerTypeExpr(def.Sig.Out, def.Sig.Pos); err != nil {
 			return nil, nil, r.sigErr(name, stmt.Pos, err)
 		}
 		if !wantIn.Equal(cur) {
@@ -233,7 +233,7 @@ type paramVal struct {
 
 // bindParams matches call arguments to declared parameters, checking presence
 // and type.
-func bindParams(def *ast.ShikigamiDef, args ArgSet, pos token.Position) (map[string]paramVal, error) {
+func (r *resolver) bindParams(def *ast.ShikigamiDef, args ArgSet, pos token.Position) (map[string]paramVal, error) {
 	env := make(map[string]paramVal, len(def.Params))
 	for _, p := range def.Params {
 		missing := func(kind string) error {
@@ -267,7 +267,7 @@ func bindParams(def *ast.ShikigamiDef, args ArgSet, pos token.Position) (map[str
 			if !ok {
 				return nil, missing(typeExprString(p.Type))
 			}
-			if err := checkLambdaParam(def.Name, p, lam, pos); err != nil {
+			if err := r.checkLambdaParam(def.Name, p, lam, pos); err != nil {
 				return nil, err
 			}
 			env[p.Name] = paramVal{Type: "Lambda", Lambda: lam}
@@ -319,8 +319,8 @@ func bindParams(def *ast.ShikigamiDef, args ArgSet, pos token.Position) (map[str
 }
 
 // checkLambdaParam types a lambda argument against its declared parameter type.
-func checkLambdaParam(defName string, p ast.Param, lam *ast.Lambda, pos token.Position) error {
-	want, wantResult, err := lowerLambdaType(p.Type.Lambda, p.Pos)
+func (r *resolver) checkLambdaParam(defName string, p ast.Param, lam *ast.Lambda, pos token.Position) error {
+	want, wantResult, err := r.lowerLambdaType(p.Type.Lambda, p.Pos)
 	if err != nil {
 		return err
 	}
@@ -550,7 +550,9 @@ func substExpr(e ast.Expr, env map[string]paramVal, shadowed map[string]bool) as
 		for i, a := range x.Args {
 			args[i] = substExpr(a, env, shadowed)
 		}
-		return &ast.CallExpr{Fn: substExpr(x.Fn, env, shadowed), Args: args, Pos: x.Pos}
+		c := *x
+		c.Fn, c.Args = substExpr(x.Fn, env, shadowed), args
+		return &c
 	case *ast.CondExpr:
 		// Without this case a conditional was returned untouched, so a
 		// parameter used anywhere inside `if/then/else` was never substituted

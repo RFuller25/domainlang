@@ -143,6 +143,7 @@ and the tooling relies on them:
 | `Part "label":` | a labelled answer, for two-part puzzles |
 | `Shikigami:` | call a user-defined or prelude operation |
 | `Binding Vow:` | a debug assertion over the current value |
+| `Lineage "Name":` / `Incarnate: Name` | declare a named record type, with its own methods and class variables / make the current value one |
 | `Reveal:` | print the current value |
 
 They are also **optional** (all but the first two, which are always written
@@ -643,7 +644,7 @@ Start with whichever matches how you like to learn.
 **By reading whole programs**
 - [walkthroughs.md](walkthroughs.md) — these features again, as complete
   working programs rather than fragments.
-- [../examples/](../examples/README.md) — twenty-one small programs, one
+- [../examples/](../examples/README.md) — twenty-four small programs, one
   feature each, with inputs and expected outputs.
 - [../challenges/](../challenges/README.md) — thirteen classics, FizzBuzz
   through Game of Life, for seeing idioms composed.

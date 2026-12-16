@@ -64,6 +64,29 @@ func Format(src string) (string, error) {
 	blocks, rawOf := rawBlocks(src, toks)
 
 	lines := strings.Split(src, "\n")
+	// A Domain Expansion is expression-layer text throughout: its header and
+	// every body line are re-spaced like an argument's value.
+	// So is a Lineage's Technique, one level in.
+	heads := map[int]string{}
+	exps := prog.Expansions
+	for _, l := range prog.Lineages {
+		exps = append(exps[:len(exps):len(exps)], l.Techniques...)
+	}
+	for _, d := range exps {
+		heads[d.Pos.Line] = d.Header()
+		for _, b := range d.Binds {
+			binds[b.Pos.Line] = b
+		}
+		base := depths[d.Pos.Line]
+		for l := d.Pos.Line + 1; l <= len(lines); l++ {
+			if dep, ok := depths[l]; ok {
+				if dep <= base {
+					break
+				}
+				args[l] = binds[l] == nil
+			}
+		}
+	}
 	out := make([]string, 0, len(lines))
 	pendingBlank := false
 	// How far each line that opens a multi-line parenthesis moved, so the lines
@@ -125,6 +148,8 @@ func Format(src string) (string, error) {
 		shifts[lineNo] = d*indentWidth - (len(raw) - len(strings.TrimLeft(raw, " \t")))
 		var body string
 		switch {
+		case heads[lineNo] != "":
+			body = heads[lineNo]
 		case binds[lineNo] != nil:
 			body = renderBinding(src, byLine[lineNo], code, binds[lineNo])
 		case args[lineNo]:
@@ -480,6 +505,10 @@ func needsSpace(prev, cur, beforePrev token.Token) bool {
 	// operator or a colon does not. `and`/`or`/`if`/`then`/`else` lex as IDENT
 	// but are operators, so `else (x)` must keep its space.
 	if cur.Kind == token.LPAREN && prev.Kind == token.IDENT && !isWordOperator(prev) {
+		return false
+	}
+	// An Incarnation's brace hugs its Lineage's name: `Point{r: 1}`.
+	if cur.Kind == token.LBRACE && prev.Kind == token.IDENT && prev.Literal != "" && prev.Literal[0] >= 'A' && prev.Literal[0] <= 'Z' {
 		return false
 	}
 	// A unary minus hugs its operand: `-x`, `(-1)`, `f(a, -1)`.

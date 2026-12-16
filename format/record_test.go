@@ -121,3 +121,23 @@ func TestBraceSpacingDoesNotDisturbOtherPunctuation(t *testing.T) {
 		t.Error("space before ) after }")
 	}
 }
+
+// An Incarnation reads like a call: the brace hugs the Lineage's name.
+func TestIncarnationBraceHugsItsName(t *testing.T) {
+	name := token.Token{Kind: token.IDENT, Literal: "Point"}
+	if needsSpace(name, token.Token{Kind: token.LBRACE}, token.Token{}) {
+		t.Error("Point {…} should be Point{…}")
+	}
+}
+
+// The AST renderer writes an Incarnation the way it was written.
+func TestIncarnationRendersWithItsName(t *testing.T) {
+	x := &ast.CallExpr{Fn: &ast.Ident{Name: "Point"}, Braced: true,
+		Args: []ast.Expr{&ast.StringLit{Value: "r"}, &ast.IntLit{Value: 1}}}
+	if got := Expr(x); got != "Point{r: 1}" {
+		t.Errorf("got %q", got)
+	}
+	if got := Expr(&ast.CallExpr{Fn: &ast.Ident{Name: "Point"}, Braced: true}); got != "Point{}" {
+		t.Errorf("empty: got %q", got)
+	}
+}

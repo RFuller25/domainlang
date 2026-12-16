@@ -21,6 +21,7 @@ import (
 	"slices"
 	"strings"
 
+	"domain/ast"
 	"domain/ir"
 	"domain/optimizer"
 	"domain/prims"
@@ -88,6 +89,8 @@ var structuralWhat = map[string]string{
 	"Simple Domain (For)":         "Runs the indented stages once per element of a named list, with that element available to their expressions.",
 	"Simple Domain (For Each)":    "Runs the indented stages once per element of a named list, with that element available to their expressions.",
 	"Simple Domain (Fixed Point)": "Runs the indented stages over and over until a pass leaves the value unchanged.",
+	"Switch":                      "Tries each Case's test on the current value in order and runs the first arm whose test holds; Otherwise catches the rest.",
+	"Case":                        "One arm of a Switch: the stages that run when its test is the first to hold.",
 }
 
 // stageKey identifies a stage across the naive and the optimized pipeline:
@@ -303,6 +306,9 @@ func buildExplain(path string, src []byte) (*explainReport, error) {
 // stageWhat is the sentence for one stage: the catalog's, a structural
 // statement's, or — for a node neither covers — the stage's own description.
 func stageWhat(n *ir.Node) string {
+	if d, ok := n.Meta[ir.MetaExpansion].(*ast.ExpansionDef); ok {
+		return d.Describe()
+	}
 	if doc, ok := prims.Doc(prims.CatalogID(n.Prim)); ok && doc.Summary != "" {
 		return doc.Summary
 	}

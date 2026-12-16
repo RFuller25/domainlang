@@ -398,7 +398,7 @@ func (g *gen) emitFieldsKeyedExtremum(sep string, extNode *ir.Node, in string) s
 	keyGo := asUnsupported1(extNode, "key: ", func() string { return g.goType(keyT) })
 	best, bestK, found := g.fresh("best"), g.fresh("bestK"), g.fresh("found")
 	k := g.fresh("k")
-	beats := asUnsupported1(extNode, "", func() string { return keyBeats(extNode.Prim, keyT, k, bestK) })
+	beats := asUnsupported1(extNode, "", func() string { return g.keyBeats(extNode.Prim, keyT, k, bestK) })
 	line := g.fresh("line")
 	emitBody := func() {
 		g.emitParseFieldsInto(line, buf)
@@ -708,11 +708,11 @@ func (g *gen) emitGroupReduce(n *ir.Node, in string) string {
 // over any ordered key, reusing the same lessExpr the Sort By emitter does so
 // there is one lowering of the ordering rather than two that can drift. Both
 // arguments must be plain locals: lessExpr repeats its operands for a tuple.
-func keyBeats(prim string, keyT *ir.Type, k, bestK string) string {
+func (g *gen) keyBeats(prim string, keyT *ir.Type, k, bestK string) string {
 	if prim == "Max By" {
-		return lessExpr(keyT, bestK, k)
+		return g.lessExpr(keyT, bestK, k)
 	}
-	return lessExpr(keyT, k, bestK)
+	return g.lessExpr(keyT, k, bestK)
 }
 
 // emitKeyedExtremum lowers Min By / Max By: linear scan tracking the best
@@ -730,7 +730,7 @@ func (g *gen) emitKeyedExtremum(n *ir.Node, in string) string {
 	g.helper("dmFail", declFail, "fmt", "os")
 	v, bestK, i, k := g.fresh("v"), g.fresh("bestK"), g.fresh("i"), g.fresh("k")
 	// Strict on both sides, so the first element wins a tie.
-	beats := asUnsupported1(n, "", func() string { return keyBeats(n.Prim, keyT, k, bestK) })
+	beats := asUnsupported1(n, "", func() string { return g.keyBeats(n.Prim, keyT, k, bestK) })
 	g.wl("if len(%s) == 0 {", in)
 	g.in()
 	g.wl(`dmFail("%s of an empty list is undefined")`, n.Prim)
@@ -782,8 +782,8 @@ func (g *gen) emitSortBy(n *ir.Node, in string) string {
 	if desc {
 		lo, hi = hi, lo
 	}
-	keyLess := asUnsupported1(n, "", func() string { return lessExpr(keyT, lo, hi) })
-	keyMore := asUnsupported1(n, "", func() string { return lessExpr(keyT, hi, lo) })
+	keyLess := asUnsupported1(n, "", func() string { return g.lessExpr(keyT, lo, hi) })
+	keyMore := asUnsupported1(n, "", func() string { return g.lessExpr(keyT, hi, lo) })
 	g.wl("slices.SortFunc(%s, func(%s, %s %s) int {", pairs, a, b, kv)
 	g.in()
 	g.wl("if %s { return -1 }", keyLess)

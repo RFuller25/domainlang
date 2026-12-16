@@ -547,30 +547,13 @@ func stopIterateAtRepeat(p *ir.Pipeline) []Rewrite {
 // comparable reports whether two values of type t can be compared for
 // equality by both backends: scalars, and Lists, Tuples and Records of them.
 func comparable(t *ir.Type) bool {
-	if t == nil {
-		return false
-	}
-	switch t.Kind {
-	case ir.KInt, ir.KText, ir.KBool:
-		return true
-	case ir.KList:
-		return comparable(t.Elem)
-	case ir.KTuple:
-		for _, e := range t.Elems {
-			if !comparable(e) {
-				return false
-			}
+	return t != nil && !t.Reaches(func(t *ir.Type) bool {
+		switch t.Kind {
+		case ir.KInt, ir.KText, ir.KBool, ir.KList, ir.KTuple, ir.KRecord:
+			return false
 		}
 		return true
-	case ir.KRecord:
-		for _, f := range t.Fields {
-			if !comparable(f.Type) {
-				return false
-			}
-		}
-		return true
-	}
-	return false
+	})
 }
 
 // pureStage reports whether a stage's lambda is a deterministic function of
@@ -607,7 +590,7 @@ var pureStages = map[string]bool{
 	"Split": true, "Split Each": true, "Join": true, "Convert To Integers": true,
 	"Simple Domain (While)": true, "Simple Domain (Repeat)": true, "Simple Domain (For)": true,
 	"Simple Domain (For Each)": true, "Simple Domain (Fixed Point)": true,
-	"Consider": true,
+	"Consider": true, "Switch": true, "Case": true,
 	// The pair scans compute from their input and their lambda alone, and
 	// pureNodes asks the lambda; the rewritten forms are no different.
 	"All Pairs": true, "Combinations": true,

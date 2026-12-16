@@ -24,7 +24,8 @@ var nodePrimAlias = map[string]string{
 }
 
 // StructuralPrims are node Prims for statements rather than registry
-// primitives: the loop kinds, Channel and its consumers, Part, and Consider.
+// primitives: the loop kinds, Channel and its consumers, Part, Consider, and
+// the globals' Cursed Object and Cursed Tool.
 // They are real, and worth counting, but they are not in the catalog and so
 // must not be measured against it — a report that divided by 85 while counting
 // them would exceed its own denominator.
@@ -34,11 +35,15 @@ var StructuralPrims = map[string]bool{
 	"Combine":                     true,
 	"Part":                        true,
 	"Consider":                    true,
+	"Cursed Object":               true,
+	"Cursed Tool":                 true,
 	"Simple Domain (Repeat)":      true,
 	"Simple Domain (While)":       true,
 	"Simple Domain (For)":         true,
 	"Simple Domain (For Each)":    true,
 	"Simple Domain (Fixed Point)": true,
+	"Switch":                      true,
+	switchCase:                    true,
 }
 
 // CatalogID maps a resolved node's Prim to the catalog entry documenting it.

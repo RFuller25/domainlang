@@ -110,6 +110,8 @@ func (g *gen) compileExpr(e ast.Expr, env exprEnv) (string, *ir.Type) {
 			}
 		}
 		return b.expr, b.typ
+	case *ast.Witness:
+		return "*new(" + g.goType(x.T) + ")", x.T
 	case *ast.GlobalRef:
 		// No environment is consulted at all: the read was resolved to a slot
 		// while the program was lowered, and the slot is a package-level
@@ -329,6 +331,15 @@ func (g *gen) compileCond(x *ast.CondExpr, env exprEnv) (string, *ir.Type) {
 // direct Go expression or a call to a generic dm* runtime helper. Names,
 // arity, and argument types were validated by typecheck at resolve time.
 func (g *gen) compileCall(x *ast.CallExpr, env exprEnv) (string, *ir.Type) {
+	if d := x.Expansion; d != nil {
+		args := make([]string, len(x.Args))
+		types := make([]*ir.Type, len(x.Args))
+		for i, a := range x.Args {
+			args[i], types[i] = g.compileExpr(a, env)
+		}
+		g.orderArgs(x.Args, args, types)
+		return g.expansionFunc(d) + "(" + strings.Join(args, ", ") + ")", d.Out
+	}
 	id, ok := x.Fn.(*ast.Ident)
 	if !ok {
 		panic(failf("only builtin functions can be called"))
@@ -1286,16 +1297,21 @@ func (g *gen) compileCall(x *ast.CallExpr, env exprEnv) (string, *ir.Type) {
 		// The Record type was built from the literal field names at resolve
 		// time; the struct declaration is interned by shape like every other
 		// record, so this is a plain composite literal.
-		recT := recordTypeOf(x, types)
+		recT := x.Lineage
+		if recT == nil {
+			recT = recordTypeOf(x, types)
+		}
 		recGo := g.goType(recT)
 		var b strings.Builder
 		b.WriteString(recGo)
 		b.WriteByte('{')
-		for i, f := range recT.Fields {
+		// Keyed, in the order written: Go evaluates a composite literal's
+		// elements left to right, as the interpreter does the arguments.
+		for i := 0; i < len(args); i += 2 {
 			if i > 0 {
 				b.WriteString(", ")
 			}
-			b.WriteString(fieldName(f.Name) + ": " + args[i*2+1])
+			b.WriteString(fieldName(x.Args[i].(*ast.StringLit).Value) + ": " + args[i+1])
 		}
 		b.WriteByte('}')
 		return b.String(), recT
@@ -1641,7 +1657,7 @@ func (g *gen) compileBinary(x *ast.BinaryExpr, env exprEnv) (string, *ir.Type) {
 		// it goes through an interned three-way compare. Int, Float and Text
 		// all order with Go's own operator — byte-wise for strings, which is
 		// what ir.Compare's strings.Compare does too.
-		if lt != nil && lt.Kind == ir.KTuple {
+		if lt != nil && (lt.Kind == ir.KTuple || lt.Lin != nil) {
 			c := g.cmpExpr(l, r, lt)
 			return "(" + c + " " + op + " 0)", ir.Bool()
 		}

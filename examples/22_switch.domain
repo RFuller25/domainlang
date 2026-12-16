@@ -1,0 +1,28 @@
+# `Cursed Technique: Switch` — follow one chain of stages or another, chosen by
+# tests on the current value.
+#
+# Each Case holds a test and, indented under it, the stages to run when that
+# test is the first to hold. Otherwise catches whatever no Case took. Every
+# arm ends at the same type; with no Otherwise, a value no Case takes carries
+# on unchanged, which is why an Otherwise can be left out only when every arm
+# keeps the type.
+#
+# Per row: a row summing past 100 scores its largest number, a row of more
+# than three scores its smallest, and anything else scores its sum. A Switch
+# goes anywhere a stage does, so here it is a Map Each body.
+#
+#   domain examples/22_switch.domain
+#   Expected output: 101
+Cursed Energy: 22_switch.input
+Shikigami: Lines
+Cursed Technique: Extract Integers
+Cursed Technique: Map Each
+    Cursed Technique: Switch
+        Case: (row) -> sum(row) > 100
+            Maximum Technique: Max
+        Case: (row) -> length(row) > 3
+            Maximum Technique: Min
+        Otherwise:
+            Maximum Technique: Sum
+Maximum Technique: Sum
+Reveal: stdout

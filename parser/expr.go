@@ -114,15 +114,24 @@ func (p *parser) parseExpr(minBP int) (ast.Expr, error) {
 		if opKind == token.ASSIGN {
 			// Right-associative, and the target is a name rather than an
 			// arbitrary expression: Domain has no lvalues, only bindings.
-			id, ok := left.(*ast.Ident)
-			if !ok {
-				return nil, &Error{Pos: opPos, Msg: "the left side of := must be a name"}
+			// `Point.made :=` writes an Heirloom, the global "Point.made".
+			name := ""
+			switch l := left.(type) {
+			case *ast.Ident:
+				name = l.Name
+			case *ast.FieldAccess:
+				if id, ok := l.Target.(*ast.Ident); ok && isUpper(id.Name) {
+					name = id.Name + "." + l.Field
+				}
+			}
+			if name == "" {
+				return nil, &Error{Pos: opPos, Msg: "the left side of := must be a name, or an Heirloom like Point.made"}
 			}
 			right, err := p.parseExpr(bp)
 			if err != nil {
 				return nil, err
 			}
-			left = &ast.AssignExpr{Name: id.Name, Value: right, Pos: opPos}
+			left = &ast.AssignExpr{Name: name, Value: right, Pos: opPos}
 			continue
 		}
 		right, err := p.parseExpr(bp + 1) // left-associative
@@ -262,7 +271,11 @@ func (p *parser) parsePrimary() (ast.Expr, error) {
 			return p.parseLet()
 		}
 		p.advance()
-		return &ast.Ident{Name: t.Literal, Pos: t.Pos}, nil
+		id := &ast.Ident{Name: t.Literal, Pos: t.Pos}
+		if p.cur().Kind == token.LBRACE && isUpper(t.Literal) {
+			return p.parseIncarnation(id)
+		}
+		return id, nil
 	case token.LPAREN:
 		p.advance()
 		// A parenthesis is one of the positions where an `also` list reads
@@ -282,6 +295,27 @@ func (p *parser) parsePrimary() (ast.Expr, error) {
 		return nil, p.errRanOutf("unexpected %s in expression", t)
 	}
 }
+
+// parseIncarnation parses `Point{r: 1, c: 2}`: the record literal, with the
+// Lineage's name as the call's Fn until the resolver checks it against the
+// Lineage and makes it a record call. `Point{}` is allowed, for a Lineage
+// whose every Trait has a default.
+func (p *parser) parseIncarnation(name *ast.Ident) (ast.Expr, error) {
+	if p.peek().Kind == token.RBRACE {
+		p.advance()
+		p.advance()
+		return &ast.CallExpr{Fn: name, Braced: true, Pos: name.Pos}, nil
+	}
+	e, err := p.parseRecordLit()
+	if err != nil {
+		return nil, err
+	}
+	c := e.(*ast.CallExpr)
+	c.Fn, c.Pos = name, name.Pos
+	return c, nil
+}
+
+func isUpper(s string) bool { return s != "" && s[0] >= 'A' && s[0] <= 'Z' }
 
 // parseRecordLit parses `{a: 1, b: x}` and returns the `record("a", 1, "b", x)`
 // call it stands for, flagged Braced so `domain fmt` writes it back as braces.

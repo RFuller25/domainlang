@@ -19,6 +19,10 @@ import (
 // cmpExpr returns a Go int expression over two values of type t: negative,
 // zero or positive, exactly as ir.Compare answers.
 func (g *gen) cmpExpr(a, b string, t *ir.Type) string {
+	if t != nil && t.Lin != nil {
+		f := g.lineageOrder(t)
+		return g.cmpExpr(f+"("+a+")", f+"("+b+")", t.Lin.Key)
+	}
 	if t != nil && t.Kind == ir.KTuple {
 		fn := g.cmpFunc(t)
 		return fn + "(" + a + ", " + b + ")"

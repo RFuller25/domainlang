@@ -65,13 +65,14 @@ func alternation(words []string) string {
 // honest: an alias that starts being used and is not here fails that test.
 //
 // The rest are vocabulary that lives outside the registry because it is
-// dispatched somewhere else: the `From:`-consumers (prims/channel.go) and the
-// Binding Vow assertions (prims/vow.go) are matched by word from their own
-// resolvers, so no Primitive entry names them.
+// dispatched somewhere else: the `From:`-consumers (prims/channel.go), the
+// Binding Vow assertions (prims/vow.go) and Switch (prims/switch.go) are
+// matched by word from their own resolvers, so no Primitive entry names them.
 var phraseAliases = []string{
 	"Quicksort",
 	"Combine", "Difference", "Zip", // From:-consumers
 	"Holds", "Equals", "Values", // Binding Vow assertions
+	"Switch", // a structural statement (prims/switch.go)
 }
 
 // primitiveSpellings is every operation phrase that names a primitive, which
@@ -445,6 +446,11 @@ func phraseWords(prog *ast.Program) []string {
 // role that defines a name, a loop's own variable, or one it imports — rather
 // than to the language's vocabulary.
 func localName(prog *ast.Program, word string) bool {
+	for _, d := range prog.Lineages {
+		if d.Name == word { // `Incarnate: Robot` names the program's own type
+			return true
+		}
+	}
 	for _, d := range prog.Shikigamis {
 		for w := range strings.FieldsSeq(d.Name) {
 			if strings.EqualFold(w, word) {

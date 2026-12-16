@@ -19,6 +19,9 @@
       "include": "#global-declaration"
     },
     {
+      "include": "#lineage"
+    },
+    {
       "include": "#themed-statement"
     },
     {
@@ -63,7 +66,7 @@
     },
     "themed-statement": {
       "comment": "A statement head: the themed keyword, its ':' , and the operation phrase up to end of line. The operation is highlighted in its own context so primitives, control-flow words, modifiers, and literals each get their own colour.",
-      "begin": "^\\s*(Reverse Cursed Technique|Inherited Technique|Maximum Technique|Channeled Energy|Cursed Technique|Domain Expansion|Cursed Energy|Cursed Object|Innate Domain|Simple Domain|Binding Vow|Cursed Tool|Shikigami|Channel|Reveal|Part)\\b[ \\t]*(:)?",
+      "begin": "^\\s*(Reverse Cursed Technique|Inherited Technique|Maximum Technique|Channeled Energy|Cursed Technique|Domain Expansion|Cursed Energy|Cursed Object|Innate Domain|Simple Domain|Binding Vow|Cursed Tool|Incarnate|Shikigami|Channel|Reveal|Part)\\b[ \\t]*(:)?",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.domain"
@@ -132,6 +135,52 @@
           "name": "keyword.operator.assignment.domain"
         }
       }
+    },
+    "lineage": {
+      "comment": "A Lineage declaration: `Lineage \"Name\":`, then indented `Trait name: Type`, `Heirloom name As …`, `Innate Technique \"name\"`, `Hereditary Technique \"name\"`, `Order By:` and `Curtain:` lines. None is a statement keyword, so the generated keyword list does not cover them.",
+      "patterns": [
+        {
+          "match": "^(Lineage)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.control.domain"
+            }
+          }
+        },
+        {
+          "match": "^[ \\t]+(Trait|Heirloom)[ \\t]+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.domain"
+            },
+            "2": {
+              "name": "variable.other.declaration.domain"
+            }
+          }
+        },
+        {
+          "match": "^[ \\t]+(Innate Technique|Hereditary Technique)[ \\t]+(\"[A-Za-z_][A-Za-z0-9_]*\")",
+          "captures": {
+            "1": {
+              "name": "keyword.control.domain"
+            },
+            "2": {
+              "name": "entity.name.function.domain"
+            }
+          }
+        },
+        {
+          "match": "^[ \\t]+(Order By|Curtain)[ \\t]*(:)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.domain"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value.domain"
+            }
+          }
+        }
+      ]
     },
     "global-declaration": {
       "comment": "`Cursed Object:` declares a global and `Cursed Tool:` changes one, in either of two shapes: the name on the keyword's own line, or a run of indented `NAME As …` lines beneath a bare keyword. The rule is a region so both are one thing — it continues while lines are indented past the opener, which is the rule the lexer applies — and the declaration-name rule inside it colours the name a reader will go looking for.",
@@ -274,7 +323,7 @@
     "primitive": {
       "comment": "The Go-backed primitives. Multi-word phrases precede their single-word prefixes so the longest name wins (Oniguruma matches left-to-right, not longest-overall).",
       "name": "support.function.primitive.domain",
-      "match": "\\b(Strongly Connected Components|Convert To Sparse Grid|Minimum Spanning Tree|Compress Coordinates|Connected Components|Convert To Adjacency|Convert To Integers|Solve Linear System|Convert To Entries|Convert To Floats|Convert To Edges|Convert To Graph|Extract Integers|Topological Sort|Convert To Grid|Convert To Rows|Convert To Map|Convert To Set|Count Matching|Filter Entries|Largest Clique|Ragged Columns|Sliding Reduce|Sum Each Group|Accumulate Up|Evolve Counts|Match Pattern|Shortest Path|Combinations|Fast Forward|Longest Path|Map Elements|Merge Ranges|Permutations|Polygon Area|Select Top K|Split Fields|Binding Vow|Count Cells|Extrapolate|Map Weights|Minimum Cut|Read Source|Rotate Grid|Sort Nested|Difference|Drop While|Find Cells|Find Cycle|Find Index|Flood Fill|Map Values|Product By|Split Each|Take While|All Pairs|Enumerate|Flip Grid|Intersect|Map Cells|Map Nodes|Partition|Quicksort|Take Item|Transpose|Count By|Dijkstra|Group By|Map Each|Map Keys|Pad Grid|Combine|Explore|Flatten|Iterate|Product|Reverse|Sort By|Subgrid|Subsets|Equals|Filter|Max By|Min By|Reduce|Sum By|Unfold|Unique|Values|Window|Apply|Chunk|Count|Holds|Pairs|Range|Split|Union|Emit|Find|Fold|Join|Root|Scan|Sort|All|Any|BFS|Max|Min|Sum|Zip)\\b"
+      "match": "\\b(Strongly Connected Components|Convert To Sparse Grid|Minimum Spanning Tree|Compress Coordinates|Connected Components|Convert To Adjacency|Convert To Integers|Solve Linear System|Convert To Entries|Convert To Floats|Convert To Edges|Convert To Graph|Extract Integers|Topological Sort|Convert To Grid|Convert To Rows|Convert To Map|Convert To Set|Count Matching|Filter Entries|Largest Clique|Ragged Columns|Sliding Reduce|Sum Each Group|Accumulate Up|Evolve Counts|Match Pattern|Shortest Path|Combinations|Fast Forward|Longest Path|Map Elements|Merge Ranges|Permutations|Polygon Area|Select Top K|Split Fields|Binding Vow|Count Cells|Extrapolate|Map Weights|Minimum Cut|Read Source|Rotate Grid|Sort Nested|Difference|Drop While|Find Cells|Find Cycle|Find Index|Flood Fill|Map Values|Product By|Split Each|Take While|All Pairs|Enumerate|Flip Grid|Intersect|Map Cells|Map Nodes|Partition|Quicksort|Take Item|Transpose|Count By|Dijkstra|Group By|Map Each|Map Keys|Pad Grid|Combine|Explore|Flatten|Iterate|Product|Reverse|Sort By|Subgrid|Subsets|Equals|Filter|Max By|Min By|Reduce|Sum By|Switch|Unfold|Unique|Values|Window|Apply|Chunk|Count|Holds|Pairs|Range|Split|Union|Emit|Find|Fold|Join|Root|Scan|Sort|All|Any|BFS|Max|Min|Sum|Zip)\\b"
     },
     "shikigami-prelude": {
       "comment": "The prelude's Shikigami. A Shikigami is called by its bare name, so these read exactly like primitives at a call site and are coloured as the operations they are. Generated from prims.PreludeNames().",

@@ -55,6 +55,10 @@ func Run(p *ir.Pipeline, ctx *ir.Context) (result ir.Value, err error) {
 				result, err = nil, ir.ErrInterrupted
 				return
 			}
+			if k, ok := r.(ir.KeyError); ok {
+				result, err = nil, k.Err
+				return
+			}
 			err = fmt.Errorf("internal error during interpretation: %v", r)
 		}
 	}()
@@ -71,6 +75,7 @@ func Run(p *ir.Pipeline, ctx *ir.Context) (result ir.Value, err error) {
 	// out; the run sizes and clears the whole array up front instead, from the
 	// count the pipeline itself carries.
 	eval.ResetGlobals(p.Globals)
+	eval.ResetExpansions()
 	var cur ir.Value
 	for _, n := range p.Nodes {
 		// ir.EvalNode reports to ctx.Trace when one is set; without a tracer it

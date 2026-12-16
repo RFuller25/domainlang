@@ -66,6 +66,7 @@ var singleWordThemed = map[string]bool{
 	"Reveal":    true,
 	"Channel":   true,
 	"Shikigami": true,
+	"Incarnate": true,
 }
 
 type parser struct {
@@ -179,6 +180,18 @@ func (p *parser) parseProgram() (*ast.Program, error) {
 			var def *ast.ShikigamiDef
 			if def, err = p.parseShikigamiDef(); err == nil {
 				prog.Shikigamis = append(prog.Shikigamis, def)
+			}
+		// `Domain Expansion "name" …` defines a function; `Domain Expansion:`
+		// is a stage. The STRING after the keyword tells them apart.
+		case p.lineageDefAhead():
+			var def *ast.LineageDef
+			if def, err = p.parseLineageDef(); err == nil {
+				prog.Lineages = append(prog.Lineages, def)
+			}
+		case p.expansionDefAhead():
+			var def *ast.ExpansionDef
+			if def, err = p.parseExpansionDef(); err == nil {
+				prog.Expansions = append(prog.Expansions, def)
 			}
 		default:
 			var stmt *ast.Statement
@@ -737,6 +750,13 @@ func (p *parser) parseBlock(stmt *ast.Statement) error {
 				return err
 			}
 			stmt.Binds = append(stmt.Binds, b)
+		} else if stmt.IsSwitch() && p.cur().Kind == token.IDENT && p.peek().Kind == token.COLON &&
+			(p.cur().Literal == "Case" || p.cur().Literal == "Otherwise") {
+			arm, err := p.parseArm()
+			if err != nil {
+				return err
+			}
+			stmt.Block = append(stmt.Block, arm)
 		} else if p.cur().Kind == token.IDENT && p.peek().Kind == token.COLON &&
 			!singleWordThemed[p.cur().Literal] {
 			arg, err := p.parseArg()
@@ -756,6 +776,33 @@ func (p *parser) parseBlock(stmt *ast.Statement) error {
 		return err
 	}
 	return nil
+}
+
+// parseArm parses one arm of a Switch: `Case: (x) -> test` or `Otherwise:`,
+// then the arm's indented sub-pipeline. The test is read on its own line and
+// never joined to the block beneath it, as an argument's lambda would be: that
+// block is the arm. The test travels as the arm's Using: argument.
+func (p *parser) parseArm() (*ast.Statement, error) {
+	tok := p.advance()
+	p.advance() // COLON
+	arm := &ast.Statement{Keyword: tok.Literal, Pos: tok.Pos}
+	if tok.Literal == "Case" {
+		if p.cur().Kind != token.LPAREN {
+			return nil, p.errf("Case: takes a test, e.g. Case: (x) -> x > 0")
+		}
+		lam, err := p.parseLambda()
+		if err != nil {
+			return nil, err
+		}
+		arm.Args = []*ast.Arg{{Name: "Using", Value: ast.LambdaArg{Lambda: lam}, Pos: tok.Pos}}
+	}
+	if _, err := p.expect(token.NEWLINE); err != nil {
+		return nil, err
+	}
+	if p.cur().Kind != token.INDENT {
+		return nil, p.errBlockf("%s: must be followed by an indented sub-pipeline", tok.Literal)
+	}
+	return arm, p.parseBlock(arm)
 }
 
 // parseArg parses one `Name: value` argument line.

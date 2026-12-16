@@ -8,6 +8,7 @@ package ir
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"domain/token"
@@ -47,10 +48,11 @@ type Field struct {
 // Type is a (possibly nested) value type.
 type Type struct {
 	Kind   TypeKind
-	Elem   *Type   // element type for List/Set/Grid, value type for Map
-	Key    *Type   // key type when Kind == KMap
-	Elems  []*Type // element types when Kind == KTuple
-	Fields []Field // fields when Kind == KRecord
+	Elem   *Type    // element type for List/Set/Grid, value type for Map
+	Key    *Type    // key type when Kind == KMap
+	Elems  []*Type  // element types when Kind == KTuple
+	Fields []Field  // fields when Kind == KRecord
+	Lin    *Lineage // the Lineage a KRecord was declared as, or nil
 }
 
 func Int() *Type   { return &Type{Kind: KInt} }
@@ -133,6 +135,9 @@ func (t *Type) String() string {
 		}
 		return "(" + strings.Join(parts, ", ") + ")"
 	case KRecord:
+		if t.Lin != nil {
+			return t.Lin.Name
+		}
 		parts := make([]string, len(t.Fields))
 		for i, f := range t.Fields {
 			parts[i] = f.Name + ":" + f.Type.String()
@@ -156,7 +161,8 @@ func (t *Type) String() string {
 }
 
 // Equal reports whether two types are structurally identical. Records compare
-// by field set (name → type), insensitive to declaration order.
+// by field set (name → type), insensitive to declaration order; a Lineage is
+// equal only to itself.
 func (t *Type) Equal(o *Type) bool {
 	if t == nil || o == nil {
 		return t == o
@@ -180,6 +186,9 @@ func (t *Type) Equal(o *Type) bool {
 		}
 		return true
 	case KRecord:
+		if t.Lin != nil || o.Lin != nil {
+			return t.Lin == o.Lin
+		}
 		if len(t.Fields) != len(o.Fields) {
 			return false
 		}
@@ -461,52 +470,62 @@ func pathAncestor(a, b string) bool {
 // encoding length-prefixes every list, so [1,2] and [[1,2]] and (1,2) cannot
 // collide.
 func ListKeyable(t *Type) bool {
-	if t == nil {
-		return false
-	}
-	switch t.Kind {
-	case KInt, KText:
-		return true
-	case KList:
-		return ListKeyable(t.Elem)
-	case KTuple:
-		for _, e := range t.Elems {
-			if !ListKeyable(e) {
-				return false
-			}
-		}
-		return true
-	case KRecord:
-		for _, f := range t.Fields {
-			if !ListKeyable(f.Type) {
-				return false
-			}
-		}
-		return true
-	}
-	return false
+	return t != nil && !t.Reaches(func(t *Type) bool {
+		return t.Kind != KInt && t.Kind != KText && t.Kind != KList && t.Kind != KTuple && t.Kind != KRecord
+	})
 }
 
-// ContainsList reports whether a List occurs anywhere in t's structure.
+// ContainsList reports whether a List occurs in t, itself or through Tuples
+// and Records (not inside another collection).
 func ContainsList(t *Type) bool {
-	if t == nil {
+	return t.Reaches(func(t *Type) bool { return t.Kind == KList }, KMap, KSet, KGrid, KSparse, KGraph)
+}
+
+// Path is the Lineages a walk over a Type is inside. A Lineage may hold
+// itself through a List, Set or Map (`Trait kids: List<Tree>`), so its Type
+// is a graph with a cycle, and every walk that follows a Record's Fields
+// carries a Path and stops at a Lineage it is already inside: whatever that
+// Lineage contributes, the walk is already finding out.
+type Path []*Lineage
+
+// Holds reports whether t is a Lineage the walk is already inside.
+func (p Path) Holds(t *Type) bool { return t.Lin != nil && slices.Contains(p, t.Lin) }
+
+// With is p entering t, which a walk passes to t's Fields.
+func (p Path) With(t *Type) Path {
+	if t.Lin == nil {
+		return p
+	}
+	return append(p[:len(p):len(p)], t.Lin)
+}
+
+// Reaches reports whether any type in t's structure satisfies is, looking
+// through every element, key, member and Field, and stopping short of the
+// kinds in skip (whose elements it does not enter).
+func (t *Type) Reaches(is func(*Type) bool, skip ...TypeKind) bool {
+	return t.reaches(is, skip, nil)
+}
+
+func (t *Type) reaches(is func(*Type) bool, skip []TypeKind, in Path) bool {
+	if t == nil || in.Holds(t) {
 		return false
 	}
-	switch t.Kind {
-	case KList:
+	if is(t) {
 		return true
-	case KTuple:
-		for _, e := range t.Elems {
-			if ContainsList(e) {
-				return true
-			}
-		}
-	case KRecord:
-		for _, f := range t.Fields {
-			if ContainsList(f.Type) {
-				return true
-			}
+	}
+	if slices.Contains(skip, t.Kind) {
+		return false
+	}
+	in = in.With(t)
+	for _, f := range t.Fields {
+		if f.Type.reaches(is, skip, in) {
+			return true
 		}
 	}
-	return false
+	for _, e := range t.Elems {
+		if e.reaches(is, skip, in) {
+			return true
+		}
+	}
+	return t.Key.reaches(is, skip, in) || t.Elem.reaches(is, skip, in)
 }

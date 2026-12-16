@@ -70,6 +70,7 @@ type gen struct {
 	// body (see blockgen.go), so a body compiles once however many times the
 	// lambda holding it is visited.
 	blocks map[*ast.BlockBody]string
+	exps   map[*ast.ExpansionDef]string // emitted Domain Expansions (expansiongen.go)
 	// annotate wraps each node's emitted statements in marker comments, so the
 	// lines a node compiled to can be found in the finished source. It is off
 	// for a real build: the markers exist to be stripped (see emit), and a
@@ -828,6 +829,8 @@ func (g *gen) emitNode(n *ir.Node, in string) string {
 		return g.emitLoop(n, in)
 	case "Channel":
 		return g.emitChannel(n, in)
+	case "Switch":
+		return g.emitSwitch(n, in)
 	case "Consider":
 		return g.emitConsider(n, in)
 	case "Cursed Object", "Cursed Tool":
@@ -1049,6 +1052,11 @@ func (g *gen) emitSort(n *ir.Node, in string) string {
 		}
 		return v
 	}
+	if t := n.In.Elem; t.Lin != nil {
+		fn := asUnsupported1(n, "", func() string { return g.lineageSortFn(t, desc) })
+		g.wl("%s = %s(%s)", v, fn, v)
+		return v
+	}
 	g.imp("sort")
 	// Int, Float and Text lower to Go's own <, which is already the order the
 	// interpreter uses. A tuple element needs the lexicographic chain.
@@ -1056,7 +1064,7 @@ func (g *gen) emitSort(n *ir.Node, in string) string {
 	if desc {
 		lo, hi = hi, lo
 	}
-	lt := asUnsupported1(n, "", func() string { return lessExpr(n.In.Elem, lo, hi) })
+	lt := asUnsupported1(n, "", func() string { return g.lessExpr(n.In.Elem, lo, hi) })
 	// SliceStable, not Slice: for a tuple element the comparison is not a
 	// strict total order over *equal* keys, and an unstable sort would then
 	// permute ties differently from the interpreter's stable one.
@@ -1068,9 +1076,13 @@ func (g *gen) emitSort(n *ir.Node, in string) string {
 // Scalars use Go's own operator; a tuple compares lexicographically, first
 // differing element deciding — matching ir.Compare exactly, which is what
 // keeps a compiled sort byte-identical to the interpreter's.
-func lessExpr(t *ir.Type, a, b string) string {
+func (g *gen) lessExpr(t *ir.Type, a, b string) string {
 	if t == nil {
 		panic(failf("sort needs an element type"))
+	}
+	if t.Lin != nil {
+		f := g.lineageOrder(t)
+		return g.lessExpr(t.Lin.Key, f+"("+a+")", f+"("+b+")")
 	}
 	switch t.Kind {
 	case ir.KInt, ir.KFloat, ir.KText:
@@ -1081,7 +1093,7 @@ func lessExpr(t *ir.Type, a, b string) string {
 		for i, v := range slices.Backward(t.Elems) {
 			af := a + "." + tupleField(i)
 			bf := b + "." + tupleField(i)
-			inner := lessExpr(v, af, bf)
+			inner := g.lessExpr(v, af, bf)
 			if expr == "" {
 				expr = inner
 				continue

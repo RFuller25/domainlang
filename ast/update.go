@@ -169,10 +169,7 @@ func Nondeterministic(name string) bool { return nondeterministic[name] }
 func HasNondeterminism(e Expr) bool {
 	switch x := e.(type) {
 	case *CallExpr:
-		if id, ok := x.Fn.(*Ident); ok && nondeterministic[id.Name] {
-			return true
-		}
-		if slices.ContainsFunc(x.Args, HasNondeterminism) {
+		if x.Nondet() || slices.ContainsFunc(x.Args, HasNondeterminism) {
 			return true
 		}
 	case *UnaryExpr:

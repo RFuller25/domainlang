@@ -1,0 +1,41 @@
+# A Lineage: a record type with a name, its Traits declared once, and the
+# functions that belong to it written inside it.
+#
+# Robots move on a grid 11 wide and 7 tall that wraps at its edges. Each line
+# gives a robot's position and its velocity per second. After 100 seconds,
+# count the robots in each quarter of the grid (the middle row and column
+# belong to none) and multiply the four counts together.
+#
+# `Incarnate: Robot` makes each parsed line a Robot. `step` and `quarter` are
+# Innate Techniques, called on a Robot as `r.step(100)`; the grid's size is
+# two Heirlooms, values the whole Lineage shares, read as `Robot.w`.
+#
+#   domain examples/24_lineages.domain
+#   Expected output: 12
+Lineage "Robot":
+    Trait x: Int
+    Trait y: Int
+    Trait dx: Int
+    Trait dy: Int
+    Heirloom w As 11
+    Heirloom h As 7
+
+    Innate Technique "step" (t: Int) : Robot
+        Consider x As ((self.x + t * self.dx) % Robot.w + Robot.w) % Robot.w
+        Consider y As ((self.y + t * self.dy) % Robot.h + Robot.h) % Robot.h
+        with(with(self, "x", x), "y", y)
+
+    Innate Technique "quarter" () : Int
+        if self.x = Robot.w / 2 or self.y = Robot.h / 2 then 0
+        else 1 + (if self.x > Robot.w / 2 then 1 else 0) + (if self.y > Robot.h / 2 then 2 else 0)
+
+Cursed Energy: 24_lineages.input
+Cursed Technique: Split Text by "\n"
+Cursed Technique: Match Pattern
+    Using: "p={x:int},{y:int} v={dx:int},{dy:int}"
+Incarnate: Robot
+Cursed Technique: Map Each
+    Using: (r) -> r.step(100).quarter()
+Cursed Technique: Apply
+    Using: (qs) -> countof(qs, 1) * countof(qs, 2) * countof(qs, 3) * countof(qs, 4)
+Reveal: stdout

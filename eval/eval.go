@@ -66,6 +66,8 @@ func evalExprStep(e ast.Expr, env Env, types typecheck.Env) (ir.Value, error) {
 			return nil, fmt.Errorf("%s: unknown identifier %q", x.Pos, x.Name)
 		}
 		return Deref(v), nil
+	case *ast.Witness:
+		return nil, nil
 	case *ast.GlobalRef:
 		// A global has no value until the run, so it can never be folded: a
 		// fold happens while the program is still being lowered, when the slot
@@ -127,6 +129,11 @@ func evalExprStep(e ast.Expr, env Env, types typecheck.Env) (ir.Value, error) {
 	case *ast.FieldAccess:
 		return evalField(x, env, types)
 	case *ast.CallExpr:
+		// An expansion call skips evalCall, whose frame is large: recursion
+		// pays for every frame on the way down.
+		if x.Expansion != nil {
+			return callExpansion(x, x.Expansion, env, types)
+		}
 		return evalCall(x, env, types)
 	case *ast.CondExpr:
 		// Arms are lazy: only the selected branch runs, so guard idioms like
@@ -397,9 +404,7 @@ func evalCall(x *ast.CallExpr, env Env, types typecheck.Env) (ir.Value, error) {
 		if err != nil {
 			return fail("sort: %v", err)
 		}
-		out := append([]ir.Value(nil), xs...)
-		slices.SortStableFunc(out, ir.Compare)
-		return out, nil
+		return ir.SortStable(xs, false), nil
 	case "unique":
 		xs, err := ir.AsList(args[0])
 		if err != nil {
@@ -1572,6 +1577,13 @@ func evalCall(x *ast.CallExpr, env Env, types typecheck.Env) (ir.Value, error) {
 
 	// -- records -----------------------------------------------------------------
 	case "record":
+		if x.Lineage != nil {
+			vals := make(map[string]ir.Value, len(args)/2)
+			for i := 0; i < len(args); i += 2 {
+				vals[args[i].(string)] = args[i+1]
+			}
+			return ir.NewLineageValue(x.Lineage.Lin, vals), nil
+		}
 		rec := ir.NewRecordValueSized(len(args) / 2)
 		for i := 0; i+1 < len(args); i += 2 {
 			field, ok := args[i].(string)
@@ -1967,8 +1979,12 @@ func evalBinary(x *ast.BinaryExpr, env Env, types typecheck.Env) (ir.Value, erro
 // reporting "equal" is the wrong answer for an operator.
 func compareOrdered(op token.Kind, lv, rv ir.Value, pos token.Position) (ir.Value, error) {
 	for _, v := range []ir.Value{lv, rv} {
-		switch v.(type) {
+		switch v := v.(type) {
 		case int64, float64, string, []ir.Value:
+		case *ir.RecordValue:
+			if v.Lin == nil || v.Lin.Order == nil {
+				return nil, fmt.Errorf("%s: %s has no ordering, so it cannot be compared", pos, ir.DescribeValue(v))
+			}
 		default:
 			return nil, fmt.Errorf("%s: %s has no ordering, so it cannot be compared",
 				pos, ir.DescribeValue(v))

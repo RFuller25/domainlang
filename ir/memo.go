@@ -23,6 +23,15 @@ func (m *Memo[K, V]) Get(key K, compute func() V) V {
 	return v
 }
 
+// Put records v for key ahead of time: a compute that may reach its own key
+// again (a struct for a Lineage that holds itself) puts its answer first.
+func (m *Memo[K, V]) Put(key K, v V) {
+	if m.vals == nil {
+		m.vals = map[K]V{}
+	}
+	m.vals[key] = v
+}
+
 // Has reports whether key has already been computed.
 func (m *Memo[K, V]) Has(key K) bool {
 	_, ok := m.vals[key]

@@ -240,7 +240,9 @@ func (s *simplifier) descend(e ast.Expr) ast.Expr {
 		for i, a := range x.Args {
 			args[i] = s.descend(a)
 		}
-		return &ast.CallExpr{Fn: x.Fn, Args: args, Pos: x.Pos, InPlace: x.InPlace}
+		c := *x
+		c.Args = args
+		return &c
 	case *ast.CondExpr:
 		return &ast.CondExpr{Cond: s.descend(x.Cond), Then: s.share(x.Then), Else: s.share(x.Else), Pos: x.Pos}
 	case *ast.LetExpr:
@@ -360,7 +362,9 @@ func replaceExpr(e ast.Expr, key string, repl ast.Expr, cand ast.Expr) ast.Expr 
 		for i, a := range x.Args {
 			args[i] = rec(a)
 		}
-		return &ast.CallExpr{Fn: x.Fn, Args: args, Pos: x.Pos, InPlace: x.InPlace}
+		c := *x
+		c.Args = args
+		return &c
 	case *ast.CondExpr:
 		return &ast.CondExpr{Cond: rec(x.Cond), Then: rec(x.Then), Else: rec(x.Else), Pos: x.Pos}
 	case *ast.LetExpr:
